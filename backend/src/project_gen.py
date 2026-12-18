@@ -10,28 +10,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 MODEL_NAME = "gemini-3.5-flash-lite"
-
-# Allow importing our other modules whether run directly or via FastAPI
-try:
-    from src.roi_engine import BASE_DIR, DATA_DIR, load_data
-    from src.resume_parser import (
-        extract_text_from_pdf,
-        analyze_resume_with_llm,
-        find_skill_gaps,
-    )
-except ImportError:
-    from .roi_engine import BASE_DIR, DATA_DIR, load_data
-    from .resume_parser import (
-        extract_text_from_pdf,
-        analyze_resume_with_llm,
-        find_skill_gaps,
-    )
-
-load_dotenv(BASE_DIR / ".env")
-
-MODEL_NAME = "gemini-3.5-flash-lite"
-
-
 class ProjectIdea(BaseModel):
     """Structured plan for one custom portfolio project."""
     skill_id: str
