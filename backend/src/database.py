@@ -1,21 +1,40 @@
 import json
+import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
+
 DB_PATH = BASE_DIR / "data" / "analytics.db"
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+# Check if we should use Cloud PostgreSQL (Supabase) or local SQLite fallback
+USE_POSTGRES = bool(DATABASE_URL and DATABASE_URL.startswith("postgresql://"))
+
+if USE_POSTGRES:
+    import psycopg2
+    from psycopg2.extras import RealDictCursor
 
 
-def get_connection() -> sqlite3.Connection:
-    """Open a connection to the local SQLite database file."""
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row  # Lets us read columns by name if needed
-    return conn
+def get_connection():
+    """Return a database connection (Supabase PostgreSQL if available, otherwise SQLite)."""
+    if USE_POSTGRES:
+        return psycopg2.connect(DATABASE_URL, cursor_factory=RealDictCursor)
+    else:
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        return conn
 
 
 def init_db() -> None:
-    """Create tables on server startup if they don't exist yet."""
+    """Create tables if using SQLite locally. (Supabase tables were created via SQL Editor)."""
+    if USE_POSTGRES:
+        # Tables are already created in Supabase!
+        return
+
     with get_connection() as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS runs (
@@ -42,16 +61,36 @@ def init_db() -> None:
 def log_run(target_role: str, matched_count: int, top_3_skill_ids: list[str]) -> int:
     """Record an anonymous analysis run and return its run_id."""
     now = datetime.now(timezone.utc).isoformat()
-    with get_connection() as conn:
-        cursor = conn.execute(
-            """
-            INSERT INTO runs (created_at, target_role, matched_count, top_3_skills)
-            VALUES (?, ?, ?, ?)
-            """,
-            (now, target_role, matched_count, json.dumps(top_3_skill_ids)),
-        )
-        conn.commit()
-        return cursor.lastrowid
+    top_3_json = json.dumps(top_3_skill_ids)
+
+    if USE_POSTGRES:
+        conn = get_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO runs (created_at, target_role, matched_count, top_3_skills)
+                    VALUES (%s, %s, %s, %s)
+                    RETURNING id
+                    """,
+                    (now, target_role, matched_count, top_3_json),
+                )
+                run_id = cur.fetchone()["id"]
+                conn.commit()
+                return run_id
+        finally:
+            conn.close()
+    else:
+        with get_connection() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO runs (created_at, target_role, matched_count, top_3_skills)
+                VALUES (?, ?, ?, ?)
+                """,
+                (now, target_role, matched_count, top_3_json),
+            )
+            conn.commit()
+            return cursor.lastrowid
 
 
 def save_feedback(
@@ -62,12 +101,28 @@ def save_feedback(
 ) -> None:
     """Save user thumbs-up/down feedback or dismissed skill events."""
     now = datetime.now(timezone.utc).isoformat()
-    with get_connection() as conn:
-        conn.execute(
-            """
-            INSERT INTO feedback (created_at, run_id, rating, dismissed_skill_id, comment)
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            (now, run_id, rating, dismissed_skill_id, comment),
-        )
-        conn.commit()
+
+    if USE_POSTGRES:
+        conn = get_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO feedback (created_at, run_id, rating, dismissed_skill_id, comment)
+                    VALUES (%s, %s, %s, %s, %s)
+                    """,
+                    (now, run_id, rating, dismissed_skill_id, comment),
+                )
+                conn.commit()
+        finally:
+            conn.close()
+    else:
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO feedback (created_at, run_id, rating, dismissed_skill_id, comment)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (now, run_id, rating, dismissed_skill_id, comment),
+            )
+            conn.commit()
