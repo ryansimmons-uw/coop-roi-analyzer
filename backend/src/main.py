@@ -6,19 +6,17 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from src.database import init_db, log_run, save_feedback
+from src.database import init_db, log_run, save_feedback, get_connection
 from src.project_gen import generate_projects_for_skills
-from src.resume_parser import analyze_resume_with_llm, find_skill_gaps
-from src.roi_engine import load_data, BASE_DIR
+from src.resume_parser import analyze_resume_with_llm
+from src.roi_engine import get_available_positions, rank_skills_for_role, BASE_DIR
 
-# Initialize SQLite tables and load static data once when the server boots
+# Initialize SQLite fallback tables if local
 init_db()
-POSTINGS, TAXONOMY = load_data()
-VALID_ROLES = {"tech_pm", "swe"}
 
-app = FastAPI(title="Co-op Skill ROI Analyzer API", version="1.0.0")
+app = FastAPI(title="Co-op Skill ROI Analyzer API", version="2.0.0")
 
-# Allow local web access
+# Allow local and production web access
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -29,7 +27,6 @@ app.add_middleware(
 
 
 class SingleProjectRequest(BaseModel):
-    """Input JSON shape when generating a project for a backup skill (#4+)."""
     skill: dict
     target_role: str
     inferred_interests: list[str]
@@ -39,14 +36,12 @@ class SingleProjectRequest(BaseModel):
 
 
 class FeedbackRequest(BaseModel):
-    """Input JSON shape for Thumbs Up / Thumbs Down feedback."""
     run_id: int | None = None
     rating: int  # 1 for thumbs up, -1 for thumbs down
     comment: str | None = None
 
 
 def extract_text_from_bytes(pdf_bytes: bytes) -> str:
-    """Read PDF text directly from uploaded bytes in memory (no temp files saved)."""
     pages_text = []
     with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
         for page in pdf.pages:
@@ -56,16 +51,23 @@ def extract_text_from_bytes(pdf_bytes: bytes) -> str:
 
     full_text = "\n".join(pages_text).strip()
     if not full_text:
-        raise ValueError(
-            "Could not extract text from this PDF (it may be an image-only scan)."
-        )
+        raise ValueError("Could not extract text from this PDF (image-only scan?).")
     return full_text
 
 
 @app.get("/health")
 def health_check():
-    """Simple check to confirm the API server is running."""
-    return {"status": "ok", "postings_loaded": len(POSTINGS), "skills_loaded": len(TAXONOMY)}
+    return {"status": "ok", "version": "2.0.0"}
+
+
+@app.get("/api/positions")
+def get_positions():
+    """NEW v2 Endpoint: Dynamically fetch all available job positions from Supabase."""
+    try:
+        positions = get_available_positions()
+        return {"positions": positions}
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=str(err))
 
 
 @app.post("/api/analyze")
@@ -73,13 +75,7 @@ def analyze_resume(
     file: UploadFile = File(...),
     target_role: str = Form(...),
 ):
-    """
-    Main endpoint: accepts a PDF resume + target_role, returns Top 3 missing
-    high-ROI skills with custom project plans, plus backup skills (#4-#6).
-    """
-    if target_role not in VALID_ROLES:
-        raise HTTPException(status_code=400, detail="Invalid target_role. Use 'tech_pm' or 'swe'.")
-
+    """v2 Endpoint: Analyzes resume against live Supabase postings and skills."""
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Please upload a valid .pdf file.")
 
@@ -92,14 +88,28 @@ def analyze_resume(
         raise HTTPException(status_code=400, detail="Failed to read PDF file.")
 
     try:
-        analysis = analyze_resume_with_llm(resume_text, TAXONOMY)
-        gaps = find_skill_gaps(
-            target_role, analysis["matched_skill_ids"], POSTINGS, TAXONOMY
+        # Fetch dynamic skill taxonomy directly from Supabase for the LLM matcher
+        conn = get_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT slug, display_name, category, effort_hours FROM skills")
+                taxonomy = [dict(row) for row in cur.fetchall()]
+        finally:
+            conn.close()
+
+        # 1. AI Resume Parsing
+        analysis = analyze_resume_with_llm(resume_text, taxonomy)
+        
+        # 2. Dynamic ROI Engine Query on Supabase
+        gaps = rank_skills_for_role(
+            target_role_slug=target_role,
+            matched_skill_ids=analysis["matched_skill_ids"],
         )
 
         top_3 = gaps[:3]
-        backup_skills = gaps[3:6]  # Held in reserve for "I already know this"
+        backup_skills = gaps[3:6]
 
+        # 3. AI Project Generation
         recommendations = generate_projects_for_skills(
             skills=top_3,
             target_role=target_role,
@@ -109,6 +119,7 @@ def analyze_resume(
     except Exception as err:
         raise HTTPException(status_code=500, detail=f"AI analysis error: {str(err)}")
 
+    # 4. Telemetry Logging
     run_id = log_run(
         target_role=target_role,
         matched_count=len(analysis["matched_skill_ids"]),
@@ -127,13 +138,6 @@ def analyze_resume(
 
 @app.post("/api/generate-project")
 def generate_backup_project(payload: SingleProjectRequest):
-    """
-    Powers the 'I already know this' button: logs the dismissed skill and
-    generates a project plan for the replacement backup skill.
-    """
-    if payload.target_role not in VALID_ROLES:
-        raise HTTPException(status_code=400, detail="Invalid target_role.")
-
     if payload.dismissed_skill_id:
         save_feedback(
             run_id=payload.run_id,
@@ -155,7 +159,6 @@ def generate_backup_project(payload: SingleProjectRequest):
 
 @app.post("/api/feedback")
 def submit_feedback(payload: FeedbackRequest):
-    """Save Thumbs Up / Thumbs Down feedback from the results page."""
     if payload.rating not in (1, -1):
         raise HTTPException(status_code=400, detail="rating must be 1 or -1.")
 

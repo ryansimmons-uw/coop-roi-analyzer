@@ -3,10 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Co-op Skill ROI Analyzer</title>
-  <!-- Tailwind CSS via CDN (Zero build tools, zero Node.js) -->
+  <title>Co-op Skill ROI Analyzer (v2)</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,7 +23,7 @@
         <span class="font-bold text-xl tracking-tight text-slate-800">Co-op Skill Analyzer</span>
       </div>
       <span class="text-xs bg-indigo-50 text-indigo-700 font-semibold px-2.5 py-1 rounded-full border border-indigo-200">
-        Waterloo Engineering Edition
+        Waterloo Engineering Edition (v2)
       </span>
     </div>
   </header>
@@ -37,15 +35,10 @@
       <h1 class="text-2xl font-bold text-slate-900 mb-2">Find Your Highest ROI Skill Gaps</h1>
       <p class="text-slate-500 text-sm mb-6">Upload your resume to discover the top skills missing from your profile, ranked by real job market demand vs. effort.</p>
       
-      <!-- Role Selector Toggle -->
+      <!-- Role Selector Toggle (Loaded dynamically from Supabase via API) -->
       <div class="flex justify-center mb-6">
-        <div class="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
-          <button id="role-pm" onclick="setRole('tech_pm')" class="px-4 py-2 rounded-md text-sm font-semibold transition-all bg-white text-slate-800 shadow-sm">
-            Product Manager (Tech)
-          </button>
-          <button id="role-swe" onclick="setRole('swe')" class="px-4 py-2 rounded-md text-sm font-semibold transition-all text-slate-500 hover:text-slate-800">
-            Software Engineer
-          </button>
+        <div id="role-container" class="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
+          <span class="text-xs text-slate-400 p-2">Loading positions from database...</span>
         </div>
       </div>
 
@@ -86,9 +79,7 @@
       </div>
 
       <!-- Top 3 Recommendations Cards Container -->
-      <div id="recommendations-container" class="space-y-6">
-        <!-- Injected via JavaScript -->
-      </div>
+      <div id="recommendations-container" class="space-y-6"></div>
 
       <!-- Feedback Footer -->
       <div class="bg-white rounded-xl border border-slate-200 p-6 text-center max-w-lg mx-auto">
@@ -111,20 +102,46 @@
 
   <script>
     let selectedFile = null;
-    let selectedRole = 'tech_pm';
+    let selectedRole = '';
     let currentData = null;
 
-    function setRole(role) {
-      selectedRole = role;
-      const pmBtn = document.getElementById('role-pm');
-      const sweBtn = document.getElementById('role-swe');
-      if (role === 'tech_pm') {
-        pmBtn.className = "px-4 py-2 rounded-md text-sm font-semibold transition-all bg-white text-slate-800 shadow-sm";
-        sweBtn.className = "px-4 py-2 rounded-md text-sm font-semibold transition-all text-slate-500 hover:text-slate-800";
-      } else {
-        sweBtn.className = "px-4 py-2 rounded-md text-sm font-semibold transition-all bg-white text-slate-800 shadow-sm";
-        pmBtn.className = "px-4 py-2 rounded-md text-sm font-semibold transition-all text-slate-500 hover:text-slate-800";
+    // Fetch dynamic positions from Supabase on startup
+    async function loadPositions() {
+      try {
+        const res = await fetch('/api/positions');
+        const data = await res.json();
+        const container = document.getElementById('role-container');
+        container.innerHTML = '';
+
+        if (!data.positions || data.positions.length === 0) {
+          container.innerHTML = '<span class="text-xs text-rose-500 p-2">No positions found in database. Run ingest.py!</span>';
+          return;
+        }
+
+        data.positions.forEach((pos, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = idx === 0 
+            ? "px-4 py-2 rounded-md text-sm font-semibold transition-all bg-white text-slate-800 shadow-sm"
+            : "px-4 py-2 rounded-md text-sm font-semibold transition-all text-slate-500 hover:text-slate-800";
+          btn.innerText = pos.display_name;
+          btn.onclick = () => selectRole(pos.slug, btn);
+          container.appendChild(btn);
+
+          if (idx === 0) selectedRole = pos.slug;
+        });
+      } catch (err) {
+        console.error("Failed to load positions:", err);
       }
+    }
+
+    function selectRole(slug, clickedBtn) {
+      selectedRole = slug;
+      const buttons = document.getElementById('role-container').getElementsByTagName('button');
+      Array.from(buttons).forEach(b => {
+        b.className = "px-4 py-2 rounded-md text-sm font-semibold transition-all text-slate-500 hover:text-slate-800";
+      });
+      clickedBtn.className = "px-4 py-2 rounded-md text-sm font-semibold transition-all bg-white text-slate-800 shadow-sm";
     }
 
     function handleFileSelect(e) {
@@ -296,10 +313,15 @@
       document.getElementById('upload-view').classList.remove('hidden');
       document.getElementById('feedback-buttons').classList.remove('hidden');
       document.getElementById('feedback-msg').classList.add('hidden');
+      loadPositions();
       lucide.createIcons();
     }
 
-    lucide.createIcons();
+    // Run on page load
+    window.onload = () => {
+      loadPositions();
+      lucide.createIcons();
+    };
   </script>
 </body>
 </html>
