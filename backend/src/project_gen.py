@@ -6,9 +6,9 @@ from pydantic import BaseModel
 from google import genai
 from google.genai import types
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
+from src.database import get_connection
 
+BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 MODEL_NAME = "gemini-3.5-flash-lite"
