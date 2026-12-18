@@ -14,8 +14,8 @@ try:
         find_skill_gaps,
     )
 except ImportError:
-    from roi_engine import BASE_DIR, DATA_DIR, load_data
-    from resume_parser import (
+    from .roi_engine import BASE_DIR, DATA_DIR, load_data
+    from .resume_parser import (
         extract_text_from_pdf,
         analyze_resume_with_llm,
         find_skill_gaps,
