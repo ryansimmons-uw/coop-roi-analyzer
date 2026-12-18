@@ -146,7 +146,7 @@
       formData.append('target_role', selectedRole);
 
       try {
-        const res = await fetch('http://127.0.0.1:8000/api/analyze', {
+        const res = await fetch('/api/analyze', {
           method: 'POST',
           body: formData
         });
@@ -242,7 +242,7 @@
       card.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">Swapping skill & generating custom project idea...</div>`;
 
       try {
-        const res = await fetch('http://127.0.0.1:8000/api/generate-project', {
+        const res = await fetch('/api/generate-project', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -269,7 +269,7 @@
     async function sendFeedback(rating) {
       if (!currentData) return;
       try {
-        await fetch('http://127.0.0.1:8000/api/feedback', {
+        await fetch('/api/feedback', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
