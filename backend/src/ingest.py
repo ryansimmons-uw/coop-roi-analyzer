@@ -1,5 +1,6 @@
-import os
+import hashlib
 import json
+import os
 import time
 from pathlib import Path
 from dotenv import load_dotenv
@@ -17,6 +18,12 @@ load_dotenv(BASE_DIR / ".env")
 MODEL_NAME = "gemini-3.5-flash-lite"
 
 
+def make_posting_hash(company: str, title: str, text: str) -> str:
+    """Create a normalized SHA-256 fingerprint for a job posting."""
+    normalized = " ".join(f"{company} {title} {text}".lower().split())
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
 def get_existing_skills(cursor) -> dict[str, int]:
     """Fetch all current skill slugs and IDs from Supabase."""
     cursor.execute("SELECT id, slug FROM skills")
@@ -29,6 +36,27 @@ def get_existing_positions(cursor) -> dict[str, int]:
     return {row["slug"]: row["id"] for row in cursor.fetchall()}
 
 
+def load_and_backfill_posting_hashes(cursor) -> set[str]:
+    """
+    Return all existing posting hashes from Supabase.
+    Automatically backfills hashes for any older rows that don't have one yet.
+    """
+    cursor.execute("SELECT id, company, title, text, posting_hash FROM postings")
+    hashes = set()
+
+    for row in cursor.fetchall():
+        h = row["posting_hash"]
+        if not h:
+            h = make_posting_hash(row["company"], row["title"], row["text"])
+            cursor.execute(
+                "UPDATE postings SET posting_hash = %s WHERE id = %s",
+                (h, row["id"]),
+            )
+        hashes.add(h)
+
+    return hashes
+
+
 def snap_effort_bucket(raw_hours: int) -> int:
     """Snap noisy LLM hour guesses into 3 clean tiers: 6h, 15h, or 25h."""
     return min((6, 15, 25), key=lambda b: abs(b - int(raw_hours)))
@@ -36,29 +64,53 @@ def snap_effort_bucket(raw_hours: int) -> int:
 
 def ingest_postings_batch(raw_postings: list[dict]):
     """
-    Process raw postings in batches of 10 using Gemini, refreshing known
-    positions and skills before every batch so names never fragment.
+    Deduplicate postings against Supabase and within the input file,
+    then ingest only brand-new postings in batches of 10.
     """
     client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
     conn = get_connection()
 
     try:
         with conn.cursor() as cur:
+            existing_hashes = load_and_backfill_posting_hashes(cur)
+            conn.commit()  # Save any backfilled hashes right away
+
+            # Filter down to ONLY unseen postings before touching Gemini
+            new_postings = []
+            skipped = 0
+            for idx, p in enumerate(raw_postings):
+                company = p.get("company", "Unknown")
+                h = make_posting_hash(company, p["title"], p["text"])
+
+                if h in existing_hashes:
+                    skipped += 1
+                    continue
+
+                existing_hashes.add(h)  # Also prevents duplicates within the same file
+                p_copy = dict(p)
+                p_copy["_hash"] = h
+                p_copy["_temp_id"] = str(p.get("id", f"row_{idx}"))
+                new_postings.append(p_copy)
+
+            print(f"Skipped {skipped} duplicate postings. Ingesting {len(new_postings)} new postings...")
+            if not new_postings:
+                print("Nothing new to ingest.")
+                return
+
             existing_skills = get_existing_skills(cur)
             existing_positions = get_existing_positions(cur)
 
             batch_size = 10
-            for i in range(0, len(raw_postings), batch_size):
-                batch = raw_postings[i:i + batch_size]
+            for i in range(0, len(new_postings), batch_size):
+                batch = new_postings[i:i + batch_size]
 
-                # Refresh known lists BEFORE every batch so later batches match Batch 1!
                 known_positions_str = ", ".join(sorted(existing_positions.keys())) or "none yet"
                 known_skills_str = ", ".join(sorted(existing_skills.keys())) or "none yet"
 
-                print(f"Processing batch {i // batch_size + 1} ({len(batch)} postings)...")
+                print(f"Processing batch {i // batch_size + 1} ({len(batch)} new postings)...")
 
                 batch_payload = json.dumps([
-                    {"id": p["id"], "title": p["title"], "text": p["text"]}
+                    {"id": p["_temp_id"], "title": p["title"], "text": p["text"]}
                     for p in batch
                 ], indent=2)
 
@@ -84,7 +136,7 @@ RAW POSTINGS BATCH:
 {batch_payload}
 """
 
-                max_retries = 3
+                max_retries = 5
                 parsed = None
                 for attempt in range(1, max_retries + 1):
                     try:
@@ -101,10 +153,11 @@ RAW POSTINGS BATCH:
                     except Exception as e:
                         if attempt == max_retries:
                             raise e
-                        print(f"[Warning] Batch failed (attempt {attempt}/{max_retries}): {e}. Retrying...")
-                        time.sleep(attempt * 1.5)
+                        wait_s = attempt * 3
+                        print(f"[Warning] Batch failed (attempt {attempt}/{max_retries}): {e}. Retrying in {wait_s}s...")
+                        time.sleep(wait_s)
 
-                raw_lookup = {p["id"]: p for p in batch}
+                raw_lookup = {p["_temp_id"]: p for p in batch}
 
                 for item in parsed.get("postings", []):
                     raw = raw_lookup.get(item["original_id"])
@@ -121,12 +174,20 @@ RAW POSTINGS BATCH:
                         existing_positions[pos_slug] = cur.fetchone()["id"]
                     pos_id = existing_positions[pos_slug]
 
-                    # 2. Insert Posting
+                    # 2. Insert Posting with unique hash
                     cur.execute(
-                        "INSERT INTO postings (position_id, company, title, text) VALUES (%s, %s, %s, %s) RETURNING id",
-                        (pos_id, raw.get("company", "Unknown"), raw["title"], raw["text"]),
+                        """
+                        INSERT INTO postings (position_id, company, title, text, posting_hash)
+                        VALUES (%s, %s, %s, %s, %s)
+                        ON CONFLICT (posting_hash) DO NOTHING
+                        RETURNING id
+                        """,
+                        (pos_id, raw.get("company", "Unknown"), raw["title"], raw["text"], raw["_hash"]),
                     )
-                    posting_id = cur.fetchone()["id"]
+                    row_res = cur.fetchone()
+                    if not row_res:
+                        continue
+                    posting_id = row_res["id"]
 
                     # 3. Upsert Skills & Bridge Link
                     for skill in item.get("extracted_skills", []):
@@ -157,7 +218,7 @@ if __name__ == "__main__":
     if postings_file.exists():
         with open(postings_file, "r", encoding="utf-8") as f:
             data = json.load(f)
-        print(f"Loaded {len(data)} postings from postings.json. Starting dynamic ingestion...")
+        print(f"Loaded {len(data)} postings from postings.json.")
         ingest_postings_batch(data)
     else:
         print("postings.json not found.")
