@@ -1,4 +1,5 @@
 import io
+from pathlib import Path
 import pdfplumber
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,14 +10,14 @@ from pydantic import BaseModel
 from src.database import init_db, log_run, save_feedback, get_connection
 from src.project_gen import generate_projects_for_skills
 from src.resume_parser import analyze_resume_with_llm
-from src.roi_engine import get_available_positions, rank_skills_for_role, BASE_DIR
+from src.roi_engine import get_available_positions, rank_skills_for_role
 
-# Initialize SQLite fallback tables if local
+BASE_DIR = Path(__file__).resolve().parent.parent
+
 init_db()
 
 app = FastAPI(title="Co-op Skill ROI Analyzer API", version="2.0.0")
 
-# Allow local and production web access
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -37,7 +38,7 @@ class SingleProjectRequest(BaseModel):
 
 class FeedbackRequest(BaseModel):
     run_id: int | None = None
-    rating: int  # 1 for thumbs up, -1 for thumbs down
+    rating: int
     comment: str | None = None
 
 
@@ -62,7 +63,7 @@ def health_check():
 
 @app.get("/api/positions")
 def get_positions():
-    """NEW v2 Endpoint: Dynamically fetch all available job positions from Supabase."""
+    """Dynamically fetch all available job positions from Supabase."""
     try:
         positions = get_available_positions()
         return {"positions": positions}
@@ -75,7 +76,7 @@ def analyze_resume(
     file: UploadFile = File(...),
     target_role: str = Form(...),
 ):
-    """v2 Endpoint: Analyzes resume against live Supabase postings and skills."""
+    """Analyze PDF resume against live Supabase postings and dynamic skills."""
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Please upload a valid .pdf file.")
 
@@ -88,7 +89,6 @@ def analyze_resume(
         raise HTTPException(status_code=400, detail="Failed to read PDF file.")
 
     try:
-        # Fetch dynamic skill taxonomy directly from Supabase for the LLM matcher
         conn = get_connection()
         try:
             with conn.cursor() as cur:
@@ -97,10 +97,14 @@ def analyze_resume(
         finally:
             conn.close()
 
-        # 1. AI Resume Parsing
+        if not taxonomy:
+            raise HTTPException(
+                status_code=400,
+                detail="No skills found in Supabase. Run ingest.py first.",
+            )
+
         analysis = analyze_resume_with_llm(resume_text, taxonomy)
-        
-        # 2. Dynamic ROI Engine Query on Supabase
+
         gaps = rank_skills_for_role(
             target_role_slug=target_role,
             matched_skill_ids=analysis["matched_skill_ids"],
@@ -109,17 +113,17 @@ def analyze_resume(
         top_3 = gaps[:3]
         backup_skills = gaps[3:6]
 
-        # 3. AI Project Generation
         recommendations = generate_projects_for_skills(
             skills=top_3,
             target_role=target_role,
             inferred_interests=analysis["inferred_interests"],
             matched_skill_ids=analysis["matched_skill_ids"],
         )
+    except HTTPException:
+        raise
     except Exception as err:
         raise HTTPException(status_code=500, detail=f"AI analysis error: {str(err)}")
 
-    # 4. Telemetry Logging
     run_id = log_run(
         target_role=target_role,
         matched_count=len(analysis["matched_skill_ids"]),
@@ -170,8 +174,8 @@ def submit_feedback(payload: FeedbackRequest):
     return {"status": "saved"}
 
 
-# Mount static assets and serve index.html at root
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+
 
 @app.get("/")
 def serve_home():
