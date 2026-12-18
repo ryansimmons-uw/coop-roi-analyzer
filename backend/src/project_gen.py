@@ -6,8 +6,6 @@ from pydantic import BaseModel
 from google import genai
 from google.genai import types
 
-from src.database import get_connection
-
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
