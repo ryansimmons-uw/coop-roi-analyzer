@@ -1,0 +1,177 @@
+[
+  {
+    "id": "prd_writing",
+    "display_name": "PRD & Requirements Writing",
+    "category": "practice",
+    "effort_hours": 6,
+    "aliases": ["product requirements", "functional specifications", "user stories", "prd", "feature requirements"]
+  },
+  {
+    "id": "user_research",
+    "display_name": "User Research & Usability Testing",
+    "category": "practice",
+    "effort_hours": 8,
+    "aliases": ["user research", "customer interviews", "usability testing", "usability studies", "user interviews"]
+  },
+  {
+    "id": "experiment_design",
+    "display_name": "A/B Testing & Experiment Design",
+    "category": "practice",
+    "effort_hours": 8,
+    "aliases": ["experiment design", "a/b testing", "ab testing", "split testing", "experimentation"]
+  },
+  {
+    "id": "product_analytics",
+    "display_name": "Product Analytics & KPIs",
+    "category": "practice",
+    "effort_hours": 10,
+    "aliases": ["product analytics", "kpis", "success metrics", "product usage data", "telemetry"]
+  },
+  {
+    "id": "roadmapping",
+    "display_name": "Product Roadmapping & Prioritization",
+    "category": "practice",
+    "effort_hours": 6,
+    "aliases": ["roadmapping", "roadmap", "roadmap planning", "product roadmap", "backlog refinement", "prioritizing requirements", "prioritization", "product strategy"]
+  },
+  {
+    "id": "competitive_analysis",
+    "display_name": "Market & Competitive Analysis",
+    "category": "practice",
+    "effort_hours": 6,
+    "aliases": ["competitive analysis", "market analysis", "market research", "competitor"]
+  },
+  {
+    "id": "agile_scrum",
+    "display_name": "Agile & Scrum Workflows",
+    "category": "practice",
+    "effort_hours": 5,
+    "aliases": ["agile", "scrum", "sprint planning", "agile ceremonies"]
+  },
+  {
+    "id": "figma",
+    "display_name": "Figma & UI Prototyping",
+    "category": "tool",
+    "effort_hours": 10,
+    "aliases": ["figma", "wireframing", "wireframe", "wireframes", "ui prototyping", "interactive prototypes"]
+  },
+  {
+    "id": "jira",
+    "display_name": "Jira & Issue Tracking",
+    "category": "tool",
+    "effort_hours": 4,
+    "aliases": ["jira", "linear", "issue tracking"]
+  },
+  {
+    "id": "sql",
+    "display_name": "SQL & Relational Databases",
+    "category": "tool",
+    "effort_hours": 15,
+    "aliases": ["sql", "postgresql", "mysql", "sqlite", "relational databases"]
+  },
+  {
+    "id": "python",
+    "display_name": "Python",
+    "category": "tool",
+    "effort_hours": 20,
+    "aliases": ["python", "pandas", "fastapi", "flask", "django"]
+  },
+  {
+    "id": "javascript_ts",
+    "display_name": "JavaScript & TypeScript",
+    "category": "tool",
+    "effort_hours": 20,
+    "aliases": ["javascript", "typescript", "node.js", "nodejs"]
+  },
+  {
+    "id": "react",
+    "display_name": "React / Modern Frontend",
+    "category": "tool",
+    "effort_hours": 25,
+    "aliases": ["react", "reactjs", "next.js", "nextjs"]
+  },
+  {
+    "id": "java",
+    "display_name": "Java",
+    "category": "tool",
+    "effort_hours": 20,
+    "aliases": ["java", "spring boot", "spring"]
+  },
+  {
+    "id": "cpp",
+    "display_name": "C / C++",
+    "category": "tool",
+    "effort_hours": 25,
+    "aliases": ["c++", "c/c++", "cpp"]
+  },
+  {
+    "id": "data_structures_algos",
+    "display_name": "Data Structures & Algorithms",
+    "category": "practice",
+    "effort_hours": 25,
+    "aliases": ["data structures", "algorithms", "object-oriented", "oop"]
+  },
+  {
+    "id": "git",
+    "display_name": "Git & GitHub Workflows",
+    "category": "tool",
+    "effort_hours": 5,
+    "aliases": ["git", "github", "version control", "pull requests"]
+  },
+  {
+    "id": "rest_apis",
+    "display_name": "REST APIs & Backend Integration",
+    "category": "practice",
+    "effort_hours": 12,
+    "aliases": ["rest api", "rest apis", "restful", "http apis", "graphql"]
+  },
+  {
+    "id": "automated_testing",
+    "display_name": "Unit & Automated Testing",
+    "category": "practice",
+    "effort_hours": 10,
+    "aliases": ["unit testing", "automated testing", "pytest", "jest", "integration testing"]
+  },
+  {
+    "id": "docker",
+    "display_name": "Docker & Containerization",
+    "category": "tool",
+    "effort_hours": 12,
+    "aliases": ["docker", "containers", "containerization", "kubernetes"]
+  },
+  {
+    "id": "ci_cd",
+    "display_name": "CI/CD & Automated Pipelines",
+    "category": "practice",
+    "effort_hours": 10,
+    "aliases": ["ci/cd", "github actions", "jenkins", "continuous integration", "devops"]
+  },
+  {
+    "id": "linux_bash",
+    "display_name": "Linux & Shell Scripting",
+    "category": "tool",
+    "effort_hours": 8,
+    "aliases": ["linux", "unix", "bash", "shell scripting"]
+  },
+  {
+    "id": "system_design",
+    "display_name": "System Design & Distributed Systems",
+    "category": "practice",
+    "effort_hours": 20,
+    "aliases": ["system design", "distributed systems", "microservices", "scalability"]
+  },
+  {
+    "id": "cloud_aws",
+    "display_name": "Cloud Deployment (AWS/GCP)",
+    "category": "tool",
+    "effort_hours": 18,
+    "aliases": ["aws", "gcp", "azure", "cloud deployment"]
+  },
+  {
+    "id": "genai_prompting",
+    "display_name": "Applied AI & LLM Integration",
+    "category": "tool",
+    "effort_hours": 10,
+    "aliases": ["generative ai", "prompt design", "llm", "llms", "ai-powered", "openai api"]
+  }
+]
