@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Co-op Skill ROI Analyzer (v2)</title>
+  <title>Co-op Skill ROI Analyzer</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,133 +15,223 @@
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen">
 
-  <!-- Header -->
   <header class="border-b bg-white border-slate-200 sticky top-0 z-50">
-    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
       <div class="flex items-center space-x-2">
         <div class="bg-indigo-600 text-white p-2 rounded-lg font-bold text-lg leading-none">ROI</div>
         <span class="font-bold text-xl tracking-tight text-slate-800">Co-op Skill Analyzer</span>
       </div>
       <span class="text-xs bg-indigo-50 text-indigo-700 font-semibold px-2.5 py-1 rounded-full border border-indigo-200">
-        Waterloo Engineering Edition (v2)
+        Waterloo Engineering Edition
       </span>
     </div>
   </header>
 
-  <main class="max-w-4xl mx-auto px-4 py-10">
-    
-    <!-- Upload Section -->
-    <div id="upload-view" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center max-w-xl mx-auto">
-      <h1 class="text-2xl font-bold text-slate-900 mb-2">Find Your Highest ROI Skill Gaps</h1>
-      <p class="text-slate-500 text-sm mb-6">Upload your resume to discover the top skills missing from your profile, ranked by real job market demand vs. effort.</p>
-      
-      <!-- Role Selector Toggle (Loaded dynamically from Supabase via API) -->
-      <div class="flex justify-center mb-6">
-        <div id="role-container" class="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
-          <span class="text-xs text-slate-400 p-2">Loading positions from database...</span>
-        </div>
+  <main class="max-w-6xl mx-auto px-4 py-10">
+
+    <!-- UPLOAD VIEW -->
+    <div id="upload-view" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 max-w-2xl mx-auto">
+      <div class="text-center mb-6">
+        <h1 class="text-2xl font-bold text-slate-900 mb-2">Find Your Highest-ROI Skill Gaps</h1>
+        <p class="text-slate-500 text-sm">Upload your resume and select one or more target co-op roles. Selecting multiple roles optimizes for the best skills across all of them combined.</p>
       </div>
 
-      <!-- Drag & Drop Dropzone -->
-      <label for="resume-input" class="border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer transition-colors bg-slate-50/50 hover:bg-indigo-50/20">
-        <i data-lucide="upload-cloud" class="w-10 h-10 text-slate-400 mb-3"></i>
-        <span id="file-label" class="text-sm font-medium text-slate-700 mb-1">Click to upload or drag & drop your resume</span>
+      <!-- PDF Dropzone -->
+      <label for="resume-input" class="border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-xl p-7 flex flex-col items-center justify-center cursor-pointer transition-colors bg-slate-50/50 hover:bg-indigo-50/20">
+        <i data-lucide="upload-cloud" class="w-9 h-9 text-slate-400 mb-2.5"></i>
+        <span id="file-label" class="text-sm font-medium text-slate-700 mb-1">Click to upload your resume</span>
         <span class="text-xs text-slate-400">PDF format only (Max 5MB)</span>
         <input id="resume-input" type="file" accept=".pdf" class="hidden" onchange="handleFileSelect(event)">
       </label>
 
-      <!-- Submit CTA -->
+      <!-- Multi-Select Checkboxes for Target Positions -->
+      <div class="mt-6">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Target Co-op Positions (Select 1 or more)</span>
+          <span class="text-[11px] text-slate-400">Leave blank to auto-pick best fit</span>
+        </div>
+        <div id="position-checkboxes" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <span class="text-xs text-slate-400 col-span-2 py-2">Loading available roles...</span>
+        </div>
+      </div>
+
+      <!-- Submit Button -->
       <button id="analyze-btn" onclick="submitAnalysis()" disabled class="mt-6 w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl transition-all shadow-sm">
-        Analyze My Skill Gaps
+        Analyze My Resume
       </button>
 
-      <div id="loading-spinner" class="hidden mt-6 text-slate-500 text-sm flex items-center justify-center space-x-2">
-        <svg class="animate-spin h-5 w-5 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-        </svg>
-        <span>Reading resume & computing market ROI... (~3-5s)</span>
+      <!-- 4-Step Loading Stepper (Initial Resume Analysis) -->
+      <div id="initial-stepper" class="hidden mt-7 pt-6 border-t border-slate-100">
+        <div class="relative flex items-start justify-between">
+          <div class="absolute top-3.5 left-6 right-6 h-0.5 bg-slate-200 -z-0">
+            <div id="initial-progress-line" class="h-full bg-indigo-600 transition-all duration-500" style="width: 0%"></div>
+          </div>
+
+          <div class="relative z-10 flex flex-col items-center w-1/4 text-center px-1" id="init-step-1">
+            <div class="step-circle w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 bg-white border-indigo-600 text-indigo-600">1</div>
+            <span class="step-title text-[11px] font-semibold text-slate-800 mt-1.5">Reading PDF</span>
+            <span class="text-[10px] text-slate-400 leading-tight mt-0.5">Extracting text</span>
+          </div>
+
+          <div class="relative z-10 flex flex-col items-center w-1/4 text-center px-1" id="init-step-2">
+            <div class="step-circle w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 bg-white border-slate-300 text-slate-400">2</div>
+            <span class="step-title text-[11px] font-medium text-slate-400 mt-1.5">Mapping Skills</span>
+            <span class="text-[10px] text-slate-400 leading-tight mt-0.5">Matching catalog</span>
+          </div>
+
+          <div class="relative z-10 flex flex-col items-center w-1/4 text-center px-1" id="init-step-3">
+            <div class="step-circle w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 bg-white border-slate-300 text-slate-400">3</div>
+            <span class="step-title text-[11px] font-medium text-slate-400 mt-1.5">Scoring ROI</span>
+            <span class="text-[10px] text-slate-400 leading-tight mt-0.5">Ranking market fit</span>
+          </div>
+
+          <div class="relative z-10 flex flex-col items-center w-1/4 text-center px-1" id="init-step-4">
+            <div class="step-circle w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 bg-white border-slate-300 text-slate-400">4</div>
+            <span class="step-title text-[11px] font-medium text-slate-400 mt-1.5">Building Plans</span>
+            <span class="text-[10px] text-slate-400 leading-tight mt-0.5">Tailoring projects</span>
+          </div>
+        </div>
       </div>
     </div>
 
-    <!-- Results Dashboard (Hidden Initially) -->
-    <div id="results-view" class="hidden space-y-8">
-      
-      <!-- Top Summary Banner -->
-      <div class="bg-indigo-900 text-white rounded-2xl p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 class="text-xl font-bold">Analysis Complete</h2>
-          <p id="summary-text" class="text-indigo-200 text-sm mt-1"></p>
-        </div>
-        <button onclick="resetApp()" class="text-xs font-semibold bg-white/10 hover:bg-white/20 px-3 py-2 rounded-lg transition-colors">
-          Upload Another Resume
-        </button>
-      </div>
+    <!-- RESULTS DASHBOARD -->
+    <div id="results-view" class="hidden space-y-6">
 
-      <!-- Top 3 Recommendations Cards Container -->
-      <div id="recommendations-container" class="space-y-6"></div>
+      <!-- Top Profile Strip: Matched Skills (Left) + Inferred Themes (Side) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 flex-1">
+            <!-- Matched Skills -->
+            <div class="md:col-span-2">
+              <div class="flex items-center space-x-2 mb-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Skills Detected on Your Resume</span>
+                <span id="matched-count-badge" class="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full"></span>
+              </div>
+              <div id="matched-skills-pills" class="flex flex-wrap gap-1.5"></div>
+            </div>
 
-      <!-- Feedback Footer -->
-      <div class="bg-white rounded-xl border border-slate-200 p-6 text-center max-w-lg mx-auto">
-        <h4 class="font-semibold text-slate-800 text-sm mb-1">Were these project ideas realistic and helpful?</h4>
-        <div id="feedback-buttons" class="flex justify-center space-x-3 mt-3">
-          <button onclick="sendFeedback(1)" class="flex items-center space-x-1.5 px-4 py-2 border rounded-lg text-sm text-slate-600 hover:bg-slate-50 hover:border-slate-300">
-            <i data-lucide="thumbs-up" class="w-4 h-4 text-emerald-600"></i>
-            <span>Yes, great fits</span>
-          </button>
-          <button onclick="sendFeedback(-1)" class="flex items-center space-x-1.5 px-4 py-2 border rounded-lg text-sm text-slate-600 hover:bg-slate-50 hover:border-slate-300">
-            <i data-lucide="thumbs-down" class="w-4 h-4 text-rose-600"></i>
-            <span>Not realistic</span>
+            <!-- Inferred Themes -->
+            <div class="md:border-l md:border-slate-100 md:pl-4">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 block mb-2">Inferred Themes</span>
+              <div id="inferred-themes-pills" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <button onclick="resetApp()" class="self-start lg:self-center text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap">
+            Upload New Resume
           </button>
         </div>
-        <p id="feedback-msg" class="hidden text-xs text-emerald-600 font-medium mt-3">Thank you for your feedback!</p>
       </div>
 
+      <!-- 2-Column Workspace: Main Skill Gaps (Left 2/3) + Closest Roles Ranking (Right 1/3) -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+
+        <!-- LEFT MAIN COLUMN: Skill Gaps -->
+        <div class="lg:col-span-2 space-y-4">
+
+          <!-- Active Target Header + Quick Return to Combined View -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center space-x-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Top Missing High-ROI Skills For</span>
+                <span id="combined-badge" class="hidden text-[10px] font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">Combined Optimization</span>
+              </div>
+              <h2 id="active-role-title" class="text-xl font-bold text-slate-900"></h2>
+            </div>
+            <div id="combined-return-wrap"></div>
+          </div>
+
+          <!-- 2-Step Loading Stepper (When clicking "View missing skills") -->
+          <div id="switch-stepper" class="hidden bg-white rounded-2xl border border-slate-200 p-8">
+            <p class="text-xs font-semibold text-center text-slate-500 mb-6" id="switch-stepper-label">Updating role analysis...</p>
+            <div class="relative flex items-start justify-between max-w-md mx-auto">
+              <div class="absolute top-3.5 left-12 right-12 h-0.5 bg-slate-200 -z-0">
+                <div id="switch-progress-line" class="h-full bg-indigo-600 transition-all duration-500" style="width: 0%"></div>
+              </div>
+
+              <div class="relative z-10 flex flex-col items-center w-1/2 text-center px-2" id="sw-step-1">
+                <div class="step-circle w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 bg-white border-indigo-600 text-indigo-600">1</div>
+                <span class="step-title text-xs font-semibold text-slate-800 mt-2">Ranking Skill Gaps</span>
+                <span class="text-[11px] text-slate-400 mt-0.5">Comparing demand vs. effort</span>
+              </div>
+
+              <div class="relative z-10 flex flex-col items-center w-1/2 text-center px-2" id="sw-step-2">
+                <div class="step-circle w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 bg-white border-slate-300 text-slate-400">2</div>
+                <span class="step-title text-xs font-medium text-slate-400 mt-2">Loading Project Ideas</span>
+                <span class="text-[11px] text-slate-400 mt-0.5">Tailoring proof deliverables</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Skill Gap Cards Container -->
+          <div id="recommendations-container" class="space-y-4"></div>
+
+          <!-- Feedback Footer -->
+          <div class="bg-white rounded-xl border border-slate-200 p-5 text-center">
+            <h4 class="font-semibold text-slate-800 text-sm mb-1">Were these skill gap rankings accurate and useful?</h4>
+            <div id="feedback-buttons" class="flex justify-center space-x-3 mt-3">
+              <button onclick="sendFeedback(1)" class="flex items-center space-x-1.5 px-4 py-1.5 border rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50">
+                <i data-lucide="thumbs-up" class="w-3.5 h-3.5 text-emerald-600"></i>
+                <span>Yes, spot on</span>
+              </button>
+              <button onclick="sendFeedback(-1)" class="flex items-center space-x-1.5 px-4 py-1.5 border rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50">
+                <i data-lucide="thumbs-down" class="w-3.5 h-3.5 text-rose-600"></i>
+                <span>Needs work</span>
+              </button>
+            </div>
+            <p id="feedback-msg" class="hidden text-xs text-emerald-600 font-medium mt-2">Thank you for your feedback!</p>
+          </div>
+        </div>
+
+        <!-- RIGHT SIDEBAR: Closest Role Fits -->
+        <aside class="lg:col-span-1 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm lg:sticky lg:top-24">
+          <div class="border-b border-slate-100 pb-3 mb-4">
+            <h3 class="text-sm font-bold text-slate-900">Closest Role Fits</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Ranked by readiness and estimated hours needed to close your skill gaps.</p>
+          </div>
+          <div id="readiness-sidebar-list" class="space-y-3"></div>
+        </aside>
+
+      </div>
     </div>
   </main>
 
   <script>
     let selectedFile = null;
-    let selectedRole = '';
-    let currentData = null;
+    let availablePositions = [];
+    let checkedTargetRoles = [];
+    let initialCombinedKey = null;
+    let globalProfile = null;
+    let roleCache = {};
+    let activeCacheKey = null;
+    let initTimerIds = [];
+    let switchTimerId = null;
 
-    // Fetch dynamic positions from Supabase on startup
     async function loadPositions() {
       try {
         const res = await fetch('/api/positions');
         const data = await res.json();
-        const container = document.getElementById('role-container');
-        container.innerHTML = '';
+        availablePositions = data.positions || [];
+        const box = document.getElementById('position-checkboxes');
+        box.innerHTML = '';
 
-        if (!data.positions || data.positions.length === 0) {
-          container.innerHTML = '<span class="text-xs text-rose-500 p-2">No positions found in database. Run ingest.py!</span>';
+        if (availablePositions.length === 0) {
+          box.innerHTML = '<span class="text-xs text-rose-500 col-span-2">No positions available in database.</span>';
           return;
         }
 
-        data.positions.forEach((pos, idx) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = idx === 0 
-            ? "px-4 py-2 rounded-md text-sm font-semibold transition-all bg-white text-slate-800 shadow-sm"
-            : "px-4 py-2 rounded-md text-sm font-semibold transition-all text-slate-500 hover:text-slate-800";
-          btn.innerText = pos.display_name;
-          btn.onclick = () => selectRole(pos.slug, btn);
-          container.appendChild(btn);
-
-          if (idx === 0) selectedRole = pos.slug;
+        availablePositions.forEach(pos => {
+          const label = document.createElement('label');
+          label.className = "flex items-center space-x-2.5 p-3 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30 cursor-pointer transition-all";
+          label.innerHTML = `
+            <input type="checkbox" value="${pos.slug}" class="pos-checkbox w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+            <span class="text-sm font-medium text-slate-700">${pos.display_name}</span>
+          `;
+          box.appendChild(label);
         });
       } catch (err) {
         console.error("Failed to load positions:", err);
       }
-    }
-
-    function selectRole(slug, clickedBtn) {
-      selectedRole = slug;
-      const buttons = document.getElementById('role-container').getElementsByTagName('button');
-      Array.from(buttons).forEach(b => {
-        b.className = "px-4 py-2 rounded-md text-sm font-semibold transition-all text-slate-500 hover:text-slate-800";
-      });
-      clickedBtn.className = "px-4 py-2 rounded-md text-sm font-semibold transition-all bg-white text-slate-800 shadow-sm";
     }
 
     function handleFileSelect(e) {
@@ -152,103 +242,374 @@
       }
     }
 
-    async function submitAnalysis() {
-      if (!selectedFile) return;
+    function setInitialStep(stepNum) {
+      const pct = ((stepNum - 1) / 3) * 100;
+      document.getElementById('initial-progress-line').style.width = `${pct}%`;
 
-      document.getElementById('analyze-btn').classList.add('hidden');
-      document.getElementById('loading-spinner').classList.remove('hidden');
-
-      const formData = new FormData();
-      formData.append('file', selectedFile);
-      formData.append('target_role', selectedRole);
-
-      try {
-        const res = await fetch('/api/analyze', {
-          method: 'POST',
-          body: formData
-        });
-
-        if (!res.ok) throw new Error(await res.text());
-
-        currentData = await res.json();
-        renderResults(currentData);
-      } catch (err) {
-        alert("Error analyzing resume: " + err.message);
-        document.getElementById('analyze-btn').classList.remove('hidden');
-        document.getElementById('loading-spinner').classList.add('hidden');
+      for (let i = 1; i <= 4; i++) {
+        const el = document.getElementById(`init-step-${i}`);
+        const circle = el.querySelector('.step-circle');
+        const title = el.querySelector('.step-title');
+        if (i < stepNum) {
+          circle.className = "step-circle w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 bg-indigo-600 border-indigo-600 text-white";
+          circle.innerText = "✓";
+          title.className = "step-title text-[11px] font-semibold text-indigo-600 mt-1.5";
+        } else if (i === stepNum) {
+          circle.className = "step-circle w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 bg-white border-indigo-600 text-indigo-600 ring-4 ring-indigo-50";
+          circle.innerText = String(i);
+          title.className = "step-title text-[11px] font-semibold text-slate-900 mt-1.5";
+        } else {
+          circle.className = "step-circle w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 bg-white border-slate-300 text-slate-400";
+          circle.innerText = String(i);
+          title.className = "step-title text-[11px] font-medium text-slate-400 mt-1.5";
+        }
       }
     }
 
-    function renderResults(data) {
+    function startInitialStepper() {
+      initTimerIds.forEach(clearTimeout);
+      setInitialStep(1);
+      initTimerIds = [
+        setTimeout(() => setInitialStep(2), 600),
+        setTimeout(() => setInitialStep(3), 1800),
+        setTimeout(() => setInitialStep(4), 3000),
+      ];
+    }
+
+    function stopInitialStepper() {
+      initTimerIds.forEach(clearTimeout);
+      initTimerIds = [];
+    }
+
+    function setSwitchStep(stepNum) {
+      document.getElementById('switch-progress-line').style.width = stepNum === 1 ? '0%' : '100%';
+      const s1 = document.getElementById('sw-step-1');
+      const s2 = document.getElementById('sw-step-2');
+
+      if (stepNum === 1) {
+        s1.querySelector('.step-circle').className = "step-circle w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 bg-white border-indigo-600 text-indigo-600 ring-4 ring-indigo-50";
+        s1.querySelector('.step-circle').innerText = "1";
+        s1.querySelector('.step-title').className = "step-title text-xs font-semibold text-slate-900 mt-2";
+        s2.querySelector('.step-circle').className = "step-circle w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 bg-white border-slate-300 text-slate-400";
+        s2.querySelector('.step-title').className = "step-title text-xs font-medium text-slate-400 mt-2";
+      } else {
+        s1.querySelector('.step-circle').className = "step-circle w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 bg-indigo-600 border-indigo-600 text-white";
+        s1.querySelector('.step-circle').innerText = "✓";
+        s1.querySelector('.step-title').className = "step-title text-xs font-semibold text-indigo-600 mt-2";
+        s2.querySelector('.step-circle').className = "step-circle w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 bg-white border-indigo-600 text-indigo-600 ring-4 ring-indigo-50";
+        s2.querySelector('.step-title').className = "step-title text-xs font-semibold text-slate-900 mt-2";
+      }
+    }
+
+    async function submitAnalysis() {
+      if (!selectedFile) return;
+
+      checkedTargetRoles = Array.from(document.querySelectorAll('.pos-checkbox:checked')).map(cb => cb.value);
+
+      document.getElementById('analyze-btn').classList.add('hidden');
+      document.getElementById('initial-stepper').classList.remove('hidden');
+      startInitialStepper();
+
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      if (checkedTargetRoles.length > 0) {
+        formData.append('target_roles', checkedTargetRoles.join(','));
+      }
+
+      try {
+        const res = await fetch('/api/analyze', { method: 'POST', body: formData });
+        if (!res.ok) throw new Error(await res.text());
+
+        const data = await res.json();
+        stopInitialStepper();
+
+        globalProfile = {
+          readiness_radar: data.readiness_radar || [],
+          matched_skills: data.matched_skills || [],
+          matched_skill_ids: data.matched_skill_ids || [],
+          inferred_interests: data.inferred_interests || [],
+        };
+
+        const cacheKey = data.selected_roles.join(',');
+        initialCombinedKey = data.selected_roles.length > 1 ? cacheKey : null;
+
+        roleCache = {};
+        roleCache[cacheKey] = {
+          run_id: data.run_id,
+          selected_roles: data.selected_roles,
+          selected_role_label: data.selected_role_label,
+          recommendations: data.recommendations,
+          backup_skills: data.backup_skills,
+        };
+        activeCacheKey = cacheKey;
+
+        renderDashboard();
+      } catch (err) {
+        stopInitialStepper();
+        alert("Error analyzing resume: " + err.message);
+        document.getElementById('analyze-btn').classList.remove('hidden');
+        document.getElementById('initial-stepper').classList.add('hidden');
+      }
+    }
+
+    async function viewMissingSkills(roleSlugs) {
+      const slugsArray = Array.isArray(roleSlugs) ? roleSlugs : [roleSlugs];
+      const cacheKey = slugsArray.join(',');
+      if (cacheKey === activeCacheKey) return;
+
+      if (roleCache[cacheKey]) {
+        activeCacheKey = cacheKey;
+        renderDashboard();
+        return;
+      }
+
+      const roleObj = globalProfile.readiness_radar.find(r => r.slug === slugsArray[0]);
+      const roleName = slugsArray.length > 1 ? 'combined roles' : (roleObj ? roleObj.display_name : slugsArray[0]);
+
+      document.getElementById('recommendations-container').classList.add('hidden');
+      document.getElementById('switch-stepper-label').innerText = `Loading gaps & project ideas for ${roleName}...`;
+      document.getElementById('switch-stepper').classList.remove('hidden');
+
+      clearTimeout(switchTimerId);
+      setSwitchStep(1);
+      switchTimerId = setTimeout(() => setSwitchStep(2), 900);
+
+      try {
+        const res = await fetch('/api/role-gaps', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            target_roles: slugsArray,
+            matched_skill_ids: globalProfile.matched_skill_ids,
+            inferred_interests: globalProfile.inferred_interests,
+          }),
+        });
+        if (!res.ok) throw new Error(await res.text());
+
+        const data = await res.json();
+        clearTimeout(switchTimerId);
+        roleCache[cacheKey] = data;
+        activeCacheKey = cacheKey;
+
+        document.getElementById('switch-stepper').classList.add('hidden');
+        document.getElementById('recommendations-container').classList.remove('hidden');
+        renderDashboard();
+      } catch (err) {
+        clearTimeout(switchTimerId);
+        document.getElementById('switch-stepper').classList.add('hidden');
+        document.getElementById('recommendations-container').classList.remove('hidden');
+        alert("Failed to load role gaps: " + err.message);
+      }
+    }
+
+    function renderDashboard() {
       document.getElementById('upload-view').classList.add('hidden');
       document.getElementById('results-view').classList.remove('hidden');
 
-      const interests = data.inferred_interests.join(', ');
-      document.getElementById('summary-text').innerText = 
-        `Found ${data.matched_skill_ids.length} matched skills. Tailored 3 high-ROI projects around your interests: [${interests}].`;
+      // 1. Top Strip: Matched Skills + Inferred Themes
+      document.getElementById('matched-count-badge').innerText = `${globalProfile.matched_skills.length} matched`;
+      const matchedBox = document.getElementById('matched-skills-pills');
+      matchedBox.innerHTML = '';
+      if (globalProfile.matched_skills.length === 0) {
+        matchedBox.innerHTML = '<span class="text-xs text-slate-400">No catalog skills detected yet.</span>';
+      } else {
+        globalProfile.matched_skills.forEach(s => {
+          const pill = document.createElement('span');
+          pill.className = "text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-md";
+          pill.innerText = s.display_name;
+          matchedBox.appendChild(pill);
+        });
+      }
 
+      const themesBox = document.getElementById('inferred-themes-pills');
+      themesBox.innerHTML = '';
+      globalProfile.inferred_interests.forEach(theme => {
+        const pill = document.createElement('span');
+        pill.className = "text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-md";
+        pill.innerText = theme;
+        themesBox.appendChild(pill);
+      });
+
+      // 2. Active Role Header + Combined Badge + Quick Return Button
+      const currentRoleData = roleCache[activeCacheKey];
+      const isCombined = currentRoleData.selected_roles.length > 1;
+      document.getElementById('active-role-title').innerText = currentRoleData.selected_role_label;
+
+      const combinedBadge = document.getElementById('combined-badge');
+      if (isCombined) {
+        combinedBadge.classList.remove('hidden');
+      } else {
+        combinedBadge.classList.add('hidden');
+      }
+
+      const returnWrap = document.getElementById('combined-return-wrap');
+      returnWrap.innerHTML = '';
+      if (initialCombinedKey && activeCacheKey !== initialCombinedKey) {
+        const btn = document.createElement('button');
+        btn.onclick = () => viewMissingSkills(checkedTargetRoles);
+        btn.className = "text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-1.5 rounded-lg transition-colors";
+        btn.innerText = `← Back to Combined (${roleCache[initialCombinedKey].selected_role_label})`;
+        returnWrap.appendChild(btn);
+      }
+
+      // 3. Main Skill Gap Cards
       const container = document.getElementById('recommendations-container');
       container.innerHTML = '';
 
-      data.recommendations.forEach((rec, idx) => {
-        const s = rec.skill;
-        const p = rec.project;
-        
-        const card = document.createElement('div');
-        card.id = `card-${s.id}`;
-        card.className = "bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-shadow";
+      if (!currentRoleData || currentRoleData.recommendations.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No major missing skill gaps found for this selection!</div>`;
+      } else {
+        currentRoleData.recommendations.forEach((rec, idx) => {
+          const s = rec.skill;
+          const p = rec.project;
 
-        const deliverablesHtml = p ? p.deliverables.map(d => `<li class="flex items-start text-xs text-slate-600"><span class="mr-2 text-indigo-500 font-bold">•</span>${d}</li>`).join('') : '';
+          const card = document.createElement('div');
+          card.id = `card-${s.id}`;
+          card.className = "bg-white rounded-2xl border border-slate-200 p-6 shadow-sm";
 
-        card.innerHTML = `
-          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-slate-100 pb-4">
-            <div>
-              <div class="flex items-center space-x-2">
-                <span class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100">#${idx + 1} GAP</span>
-                <h3 class="text-lg font-bold text-slate-900">${s.display_name}</h3>
-              </div>
-              <p class="text-xs text-slate-400 mt-1">
-                Appears in <strong class="text-slate-700">${s.appearance_pct}%</strong> of postings · Est: ~${s.effort_hours}h · ROI Score: ${s.roi_score}
-              </p>
-            </div>
-            
-            <button onclick="dismissSkill('${s.id}')" class="text-xs font-semibold text-slate-400 hover:text-slate-600 hover:bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg transition-colors">
-              I already know this
-            </button>
-          </div>
+          const deliverablesHtml = p
+            ? p.deliverables.map(d => `<li class="flex items-start text-xs text-slate-600"><span class="mr-2 text-indigo-500 font-bold">•</span><span>${d}</span></li>`).join('')
+            : '';
 
-          <div class="mt-4">
-            <h4 class="font-bold text-slate-800 text-sm mb-1">${p ? p.title : 'Project Idea'}</h4>
-            <p class="text-xs text-slate-600 leading-relaxed mb-4">${p ? p.pitch : ''}</p>
-
-            <div class="bg-slate-50 rounded-xl p-4 border border-slate-100 mb-4">
-              <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-2">3 Proof Deliverables:</span>
-              <ul class="space-y-1.5">${deliverablesHtml}</ul>
-            </div>
-
-            <div class="bg-indigo-50/50 rounded-xl p-3 border border-indigo-100/50 flex items-start justify-between gap-4 mb-4">
+          card.innerHTML = `
+            <!-- HERO: Skill Gap + Market Appearance + Time Estimate -->
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <div>
-                <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-500 block mb-0.5">Resume Bullet:</span>
-                <p class="text-xs text-slate-700 italic font-mono">"${p ? p.resume_bullet : ''}"</p>
+                <div class="flex items-center space-x-2 mb-2">
+                  <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-200">#${idx + 1} HIGHEST ROI GAP</span>
+                  <span class="text-[11px] font-medium text-slate-500 uppercase tracking-wide">${s.category}</span>
+                </div>
+                <h3 class="text-2xl font-bold text-slate-900">${s.display_name}</h3>
+
+                <!-- Primary Market Metrics -->
+                <div class="flex flex-wrap items-center gap-3 mt-3">
+                  <div class="bg-emerald-50 text-emerald-900 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center space-x-1.5">
+                    <i data-lucide="bar-chart-2" class="w-4 h-4 text-emerald-600"></i>
+                    <span class="text-sm font-bold">${s.appearance_pct}%</span>
+                    <span class="text-xs text-emerald-700">${isCombined ? 'avg. across selected roles' : 'of job postings'}</span>
+                  </div>
+                  <div class="bg-amber-50 text-amber-900 border border-amber-200 px-3 py-1.5 rounded-lg flex items-center space-x-1.5">
+                    <i data-lucide="clock" class="w-4 h-4 text-amber-600"></i>
+                    <span class="text-sm font-bold">~${s.effort_hours} hrs</span>
+                    <span class="text-xs text-amber-700">est. to build</span>
+                  </div>
+                  <span class="text-xs text-slate-400 font-mono">ROI Score: ${s.roi_score}</span>
+                </div>
               </div>
-              <button onclick="navigator.clipboard.writeText('${p ? p.resume_bullet.replace(/'/g, "\\'") : ''}')" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 whitespace-nowrap pt-1">
-                Copy
+
+              <button onclick="dismissSkill('${s.id}')" class="self-start text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap">
+                I already know this
               </button>
             </div>
 
-            <a href="${rec.youtube_url}" target="_blank" class="inline-flex items-center space-x-1.5 text-xs font-semibold text-slate-600 hover:text-indigo-600 transition-colors">
-              <i data-lucide="youtube" class="w-4 h-4 text-red-500"></i>
-              <span>Find video tutorials on YouTube →</span>
-            </a>
+            <!-- SECONDARY: Condensed Project Preview + Expandable Full Details -->
+            <div class="mt-5 bg-slate-50/80 rounded-xl p-4 border border-slate-200/80">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center space-x-1.5">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-600"></i>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Optional Project Idea:</span>
+                  <span class="text-xs font-bold text-slate-800">${p ? p.title : 'Suggested Proof'}</span>
+                </div>
+                <a href="${rec.youtube_url}" target="_blank" class="inline-flex items-center space-x-1 text-xs font-medium text-slate-500 hover:text-indigo-600">
+                  <i data-lucide="youtube" class="w-3.5 h-3.5 text-red-500"></i>
+                  <span>Tutorials →</span>
+                </a>
+              </div>
+
+              <!-- Always-visible condensed start of pitch -->
+              <p id="proj-pitch-${s.id}" class="text-xs text-slate-600 leading-relaxed line-clamp-2">${p ? p.pitch : ''}</p>
+
+              <!-- Expandable full deliverables & resume bullet -->
+              <div id="proj-drawer-${s.id}" class="hidden mt-3 pt-3 border-t border-slate-200/80 space-y-3">
+                <div>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">3 Proof Deliverables</span>
+                  <ul class="space-y-1">${deliverablesHtml}</ul>
+                </div>
+                <div class="bg-white rounded-lg p-2.5 border border-slate-200 flex items-start justify-between gap-3">
+                  <div>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-500 block">Sample Resume Bullet</span>
+                    <p class="text-xs text-slate-700 italic font-mono mt-0.5">"${p ? p.resume_bullet : ''}"</p>
+                  </div>
+                  <button onclick="copyBullet('${s.id}', this)" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 whitespace-nowrap pt-1">
+                    Copy
+                  </button>
+                </div>
+              </div>
+
+              <button id="proj-toggle-btn-${s.id}" onclick="toggleProject('${s.id}')" class="mt-2.5 inline-flex items-center space-x-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+                <span>View more (3 deliverables &amp; resume bullet) ▾</span>
+              </button>
+            </div>
+          `;
+          container.appendChild(card);
+        });
+      }
+
+      // 4. Right Sidebar: Closest Role Fits Ranking
+      const sidebar = document.getElementById('readiness-sidebar-list');
+      sidebar.innerHTML = '';
+
+      globalProfile.readiness_radar.forEach((r, idx) => {
+        const isSingleActive = (!isCombined && currentRoleData.selected_roles[0] === r.slug);
+        const item = document.createElement('div');
+        item.className = isSingleActive
+          ? "p-3.5 rounded-xl border-2 border-indigo-600 bg-indigo-50/40"
+          : "p-3.5 rounded-xl border border-slate-200 hover:border-slate-300 bg-white";
+
+        item.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center space-x-1.5">
+                <span class="text-[11px] font-bold text-slate-400">#${idx + 1}</span>
+                <span class="text-sm font-bold text-slate-900">${r.display_name}</span>
+              </div>
+              <div class="flex items-center space-x-2 mt-1.5 text-xs">
+                <span class="font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md">~${r.hours_to_bridge}h to bridge</span>
+                <span class="text-slate-300">·</span>
+                <span class="font-medium text-slate-500">${r.match_pct}% fit</span>
+              </div>
+            </div>
+            ${idx === 0 ? '<span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full whitespace-nowrap">Closest</span>' : ''}
+          </div>
+          <div class="mt-3">
+            ${isSingleActive
+              ? '<span class="text-[11px] font-semibold text-indigo-700 inline-flex items-center">Currently viewing gaps</span>'
+              : `<button onclick="viewMissingSkills('${r.slug}')" class="w-full text-xs font-semibold text-slate-700 hover:text-indigo-700 bg-slate-100 hover:bg-indigo-50 py-1.5 px-3 rounded-lg transition-colors">View missing skills →</button>`
+            }
           </div>
         `;
-        container.appendChild(card);
+        sidebar.appendChild(item);
       });
 
       lucide.createIcons();
     }
 
+    function toggleProject(skillId) {
+      const drawer = document.getElementById(`proj-drawer-${skillId}`);
+      const pitch = document.getElementById(`proj-pitch-${skillId}`);
+      const btn = document.getElementById(`proj-toggle-btn-${skillId}`);
+      if (!drawer || !pitch || !btn) return;
+
+      const isHidden = drawer.classList.toggle('hidden');
+      pitch.classList.toggle('line-clamp-2', isHidden);
+      btn.innerHTML = isHidden
+        ? '<span>View more (3 deliverables &amp; resume bullet) ▾</span>'
+        : '<span>Show less ▴</span>';
+    }
+
+    function copyBullet(skillId, btn) {
+      const current = roleCache[activeCacheKey];
+      if (!current) return;
+      const rec = current.recommendations.find(r => r.skill.id === skillId);
+      if (rec && rec.project) {
+        navigator.clipboard.writeText(rec.project.resume_bullet);
+        btn.innerText = 'Copied!';
+        setTimeout(() => { btn.innerText = 'Copy'; }, 1500);
+      }
+    }
+
     async function dismissSkill(skillId) {
+      const currentData = roleCache[activeCacheKey];
       if (!currentData || !currentData.backup_skills || currentData.backup_skills.length === 0) {
         alert("No more backup skills in queue!");
         return;
@@ -256,7 +617,7 @@
 
       const nextSkill = currentData.backup_skills.shift();
       const card = document.getElementById(`card-${skillId}`);
-      card.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">Swapping skill & generating custom project idea...</div>`;
+      card.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Swapping skill & tailoring replacement...</div>`;
 
       try {
         const res = await fetch('/api/generate-project', {
@@ -264,26 +625,28 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             skill: nextSkill,
-            target_role: currentData.target_role,
-            inferred_interests: currentData.inferred_interests,
-            matched_skill_ids: currentData.matched_skill_ids,
+            target_role: currentData.selected_role_label,
+            inferred_interests: globalProfile.inferred_interests,
+            matched_skill_ids: globalProfile.matched_skill_ids,
             dismissed_skill_id: skillId,
             run_id: currentData.run_id
           })
         });
+        if (!res.ok) throw new Error(await res.text());
 
         const newRec = await res.json();
         const recIndex = currentData.recommendations.findIndex(r => r.skill.id === skillId);
         if (recIndex !== -1) {
           currentData.recommendations[recIndex] = newRec;
         }
-        renderResults(currentData);
+        renderDashboard();
       } catch (err) {
         alert("Failed to swap skill: " + err.message);
       }
     }
 
     async function sendFeedback(rating) {
+      const currentData = roleCache[activeCacheKey];
       if (!currentData) return;
       try {
         await fetch('/api/feedback', {
@@ -303,21 +666,24 @@
 
     function resetApp() {
       selectedFile = null;
-      currentData = null;
+      globalProfile = null;
+      roleCache = {};
+      activeCacheKey = null;
+      initialCombinedKey = null;
+      checkedTargetRoles = [];
       document.getElementById('resume-input').value = '';
-      document.getElementById('file-label').innerText = 'Click to upload or drag & drop your resume';
+      document.getElementById('file-label').innerText = 'Click to upload your resume';
       document.getElementById('analyze-btn').disabled = true;
       document.getElementById('analyze-btn').classList.remove('hidden');
-      document.getElementById('loading-spinner').classList.add('hidden');
+      document.getElementById('initial-stepper').classList.add('hidden');
       document.getElementById('results-view').classList.add('hidden');
       document.getElementById('upload-view').classList.remove('hidden');
       document.getElementById('feedback-buttons').classList.remove('hidden');
       document.getElementById('feedback-msg').classList.add('hidden');
-      loadPositions();
+      document.querySelectorAll('.pos-checkbox').forEach(cb => { cb.checked = false; });
       lucide.createIcons();
     }
 
-    // Run on page load
     window.onload = () => {
       loadPositions();
       lucide.createIcons();

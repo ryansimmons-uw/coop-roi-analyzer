@@ -1,0 +1,23 @@
+[
+  {
+    "slug": "swe",
+    "display_name": "Software Engineer",
+    "description": "Software development, backend, frontend, fullstack, systems, DevOps, and mobile intern roles."
+  },
+  {
+    "id": "tech_pm",
+    "slug": "tech_pm",
+    "display_name": "Product Manager",
+    "description": "Product Management, Associate Product Manager (APM), and Product Operations roles."
+  },
+  {
+    "slug": "data_analyst",
+    "display_name": "Data Analyst",
+    "description": "Data Analytics, Business Intelligence, and Data Science intern roles."
+  },
+  {
+    "slug": "ai_ml_engineer",
+    "display_name": "AI/ML Engineer",
+    "description": "Machine Learning, Artificial Intelligence, and Computer Vision roles."
+  }
+]

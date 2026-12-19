@@ -18,6 +18,19 @@ load_dotenv(BASE_DIR / ".env")
 MODEL_NAME = "gemini-3.5-flash-lite"
 
 
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / "data"
+POSITIONS_PATH = DATA_DIR / "allowed_positions.json"
+
+
+def load_allowed_positions() -> dict[str, str]:
+    """Load strict position rules dynamically from allowed_positions.json."""
+    if not POSITIONS_PATH.exists():
+        raise FileNotFoundError(f"allowed_positions.json not found at {POSITIONS_PATH}")
+    with open(POSITIONS_PATH, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    return {pos["slug"]: pos["display_name"] for pos in data}
+
 def make_posting_hash(company: str, title: str, text: str) -> str:
     """Create a normalized SHA-256 fingerprint for a job posting."""
     normalized = " ".join(f"{company} {title} {text}".lower().split())
@@ -57,11 +70,6 @@ def load_and_backfill_posting_hashes(cursor) -> set[str]:
     return hashes
 
 
-def snap_effort_bucket(raw_hours: int) -> int:
-    """Snap noisy LLM hour guesses into 3 clean tiers: 6h, 15h, or 25h."""
-    return min((6, 15, 25), key=lambda b: abs(b - int(raw_hours)))
-
-
 def ingest_postings_batch(raw_postings: list[dict]):
     """
     Deduplicate postings against Supabase and within the input file,
@@ -69,6 +77,14 @@ def ingest_postings_batch(raw_postings: list[dict]):
     """
     client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
     conn = get_connection()
+
+    with open(POSITIONS_PATH, "r", encoding="utf-8") as f:
+        pos_list = json.load(f)
+    allowed_positions = {p["slug"]: p["display_name"] for p in pos_list}
+    allowed_bullets = "\n".join(
+        f'- "{p["slug"]}" ({p["display_name"]}): {p["description"]}'
+        for p in pos_list
+    )
 
     try:
         with conn.cursor() as cur:
@@ -115,7 +131,20 @@ def ingest_postings_batch(raw_postings: list[dict]):
                 ], indent=2)
 
                 prompt = f"""
-You are a data engineering pipeline. Process this batch of internship job postings and return valid JSON.
+You are a strict job classification pipeline for a TECH AND PRODUCT co-op career advisor. 
+Analyze this batch of internship job postings.
+
+TARGET ROLES (Allocate by reading the posting's ACTUAL responsibilities and skills, NOT exact title wording):
+{allowed_bullets}
+
+CLASSIFICATION RULES:
+- Match a posting to one of the TARGET ROLES above if its core day-to-day responsibilities genuinely fit that role's description, even if the job title uses unusual phrasing (e.g., "Operations Technical Data Analyst" fits "data_analyst"; "Inbound Innovation Intern" doing PRDs fits "tech_pm").
+- Do NOT force-fit unrelated jobs. If a job's core work is outside all TARGET ROLES above (e.g., civil/geotechnical, mechanical, facilities, sales, HR, general marketing), set "position_slug" to "out_of_scope".
+
+STRICT REJECTION RULE:
+If a job posting is mechanical engineering, civil, chemical, electrical hardware, IT support, marketing, HR, finance, sales, or ANY role outside the 4 tech/product categories above, you MUST set "position_slug" to "out_of_scope" and "position_display_name" to "Out of Scope". Do NOT force-fit jobs into the allowed list.
+
+If a posting belongs to an OUT-OF-SCOPE domain (e.g., Civil Engineering, Geotechnical, Structural, Mechanical, Chemical, Finance, Accounting, Legal, HR, Marketing, Sales, Supply Chain, Nursing), set its `position_slug` to "out_of_scope". The ingestion engine will automatically drop it.
 
 ALREADY KNOWN POSITION SLUGS (reuse these if the posting fits): [{known_positions_str}]
 ALREADY KNOWN SKILL SLUGS (reuse these whenever a skill matches): [{known_skills_str}]
@@ -123,7 +152,7 @@ ALREADY KNOWN SKILL SLUGS (reuse these whenever a skill matches): [{known_skills
 Return a JSON object with a single key "postings" containing an array of objects. Each object must have:
 - "original_id": string (exact input posting id)
 - "position_slug": broad career category slug in snake_case.
-- "position_display_name": clean, broad career title without company, team, year, or 'Intern' modifiers.
+- "position_display_name": clean, standard industry title. NEVER invent hyper-specific titles like 'Operations Technical Data Analyst' or copy team/company words.
 - "extracted_skills": array of concrete, learnable tools AND concrete, demonstrable domain practices/methodologies explicitly requested in the posting.
     - Exclude vague personality traits and universal soft skills (e.g., communication, teamwork, leadership, fast-paced).
     - Reuse a slug from ALREADY KNOWN SKILL SLUGS whenever the underlying concept is the same, rather than creating a synonym.
@@ -166,10 +195,13 @@ RAW POSTINGS BATCH:
 
                     # 1. Upsert Position
                     pos_slug = item["position_slug"].lower().strip()
+                    if pos_slug not in allowed_positions:
+                        continue
+
                     if pos_slug not in existing_positions:
                         cur.execute(
                             "INSERT INTO positions (slug, display_name) VALUES (%s, %s) RETURNING id",
-                            (pos_slug, item["position_display_name"].strip()),
+                            (pos_slug, allowed_positions[pos_slug]),
                         )
                         existing_positions[pos_slug] = cur.fetchone()["id"]
                     pos_id = existing_positions[pos_slug]
@@ -193,7 +225,7 @@ RAW POSTINGS BATCH:
                     for skill in item.get("extracted_skills", []):
                         skill_slug = skill["slug"].lower().strip()
                         if skill_slug not in existing_skills:
-                            effort = snap_effort_bucket(skill.get("effort_hours", 15))
+                            effort = max(4, min(30, int(skill.get("effort_hours") or 15)))
                             cur.execute(
                                 "INSERT INTO skills (slug, display_name, category, effort_hours) VALUES (%s, %s, %s, %s) RETURNING id",
                                 (skill_slug, skill.get("name", skill_slug), skill.get("category", "tool"), effort),
@@ -206,8 +238,8 @@ RAW POSTINGS BATCH:
                             (posting_id, skill_id),
                         )
 
-            conn.commit()
-            print("Ingestion completed and committed to Supabase!")
+                conn.commit()
+                print("Ingestion completed and committed to Supabase!")
 
     finally:
         conn.close()

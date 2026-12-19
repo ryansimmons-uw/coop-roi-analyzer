@@ -67,8 +67,8 @@ VALID SKILL CATALOG:
 {skills_catalog}
 
 RULES:
-1. Return ONLY skill IDs from the catalog above in `matched_skill_ids`.
-2. Match a skill ONLY if the resume shows real evidence of using or learning it (via coursework, projects, jobs, clubs, or skills list). Account for synonyms and implied tools (e.g. "built a Flask API" implies `python` and `rest_apis`).
+1. Return ONLY exact skill IDs from the catalog above in `matched_skill_ids`.
+2. Match a skill if the resume shows real evidence of using it OR an equivalent/specific tool inside that broader category (for example: a specific UI design tool counts toward UI prototyping, a specific spreadsheet/VBA tool counts toward spreadsheets, a specific cloud provider counts toward cloud platforms, and frameworks imply their underlying language). Account for standard synonyms and abbreviations.
 3. Do NOT guess skills that aren't supported by the resume.
 4. In `inferred_interests`, return 2 to 4 short domain/interest keywords inferred from their projects, clubs, or background (e.g., "fintech", "gaming", "sports", "analytics").
 
