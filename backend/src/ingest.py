@@ -16,6 +16,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 MODEL_NAME = "gemini-3.5-flash-lite"
+ALLOWED_EFFORT_TIERS = (3, 12, 35, 75, 150)
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -30,6 +31,7 @@ def load_allowed_positions() -> dict[str, str]:
     with open(POSITIONS_PATH, "r", encoding="utf-8") as f:
         data = json.load(f)
     return {pos["slug"]: pos["display_name"] for pos in data}
+
 
 def make_posting_hash(company: str, title: str, text: str) -> str:
     """Create a normalized SHA-256 fingerprint for a job posting."""
@@ -159,7 +161,12 @@ Return a JSON object with a single key "postings" containing an array of objects
     - "slug": concise lowercase snake_case representing the broad, standard skill concept.
     - "name": clean human-readable skill name.
     - "category": 'tool' (software, language, framework, equipment) or 'practice' (concrete methodology, analytical workflow, or technical discipline).
-    - "effort_hours": integer chosen strictly from 6 (weekend-sized), 15 (1-2 week project), or 25 (deep multi-week build).
+    - "effort_hours": integer estimating hours for a 1st-year engineering/CS student to become "Co-op Resume-Ready" (able to build a small project and handle basic interview questions—NOT full mastery). Choose STRICTLY from these 5 anchored tiers:
+        - 3 (Afternoon): Examples: Git basics, Postman, Markdown, Jira, Trello, simple CLI tools
+        - 12 (Weekend): Examples: SQL basics, Pandas, Tailwind CSS, Excel PivotTables/VBA, basic unit testing
+        - 35 (2-3 Weeks): Examples: React fundamentals, Docker basics, PowerBI/Tableau, REST APIs, Node/Express basics
+        - 75 (Half-Term): Examples: Python from scratch, TypeScript + full-stack app, AWS/cloud fundamentals, CI/CD pipelines
+        - 150 (Full-Term+): Examples: C++ systems programming, Kubernetes in production, PyTorch/Deep Learning, distributed systems
 
 RAW POSTINGS BATCH:
 {batch_payload}
@@ -225,7 +232,11 @@ RAW POSTINGS BATCH:
                     for skill in item.get("extracted_skills", []):
                         skill_slug = skill["slug"].lower().strip()
                         if skill_slug not in existing_skills:
-                            effort = max(4, min(30, int(skill.get("effort_hours") or 15)))
+                            try:
+                                raw_effort = int(skill.get("effort_hours") or 35)
+                            except (TypeError, ValueError):
+                                raw_effort = 35
+                            effort = min(ALLOWED_EFFORT_TIERS, key=lambda t: abs(t - raw_effort))
                             cur.execute(
                                 "INSERT INTO skills (slug, display_name, category, effort_hours) VALUES (%s, %s, %s, %s) RETURNING id",
                                 (skill_slug, skill.get("name", skill_slug), skill.get("category", "tool"), effort),

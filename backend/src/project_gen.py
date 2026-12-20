@@ -27,6 +27,14 @@ class ProjectBatch(BaseModel):
     projects: list[ProjectIdea]
 
 
+class UnifiedProjectIdea(BaseModel):
+    """Structured plan for ONE unified portfolio project combining selected skills."""
+    title: str
+    pitch: str
+    deliverables: list[str]
+    resume_bullet: str
+
+
 def _format_role_label(target_role: str) -> str:
     labels = {
         "tech_pm": "Product Manager",
@@ -40,6 +48,90 @@ def build_youtube_search_url(skill_name: str, target_role: str) -> str:
     role_label = _format_role_label(target_role)
     query = f"{skill_name} {role_label} beginner project tutorial"
     return f"https://www.youtube.com/results?search_query={quote_plus(query)}"
+
+
+def generate_unified_project(
+    skills: list[dict],
+    target_role: str,
+    inferred_interests: list[str],
+    matched_skill_ids: list[str],
+) -> dict | None:
+    """
+    Generate ONE unified, interest-tailored portfolio project combining all selected
+    missing skills, strictly scoped to the sum of their effort_hours.
+    """
+    if not skills:
+        return None
+
+    role_label = _format_role_label(target_role)
+    total_hours = sum(int(s.get("effort_hours") or 12) for s in skills)
+
+    skills_block = "\n".join(
+        f"- {s['display_name']} ({s['category']}, ~{s['effort_hours']}h)"
+        for s in skills
+    )
+
+    interests_str = ", ".join(inferred_interests) if inferred_interests else "technology, productivity"
+    known_str = ", ".join(matched_skill_ids) if matched_skill_ids else "none listed"
+
+    if total_hours <= 5:
+        scope_guidance = (
+            f"STRICTLY ~{total_hours} hours total. Design a focused workflow exercise on an existing or starter repo "
+            "(e.g., branching, PR reviews, resolving merge conflicts, or small script/query drill)—do NOT suggest building a full multi-day app."
+        )
+    elif total_hours <= 20:
+        scope_guidance = f"STRICTLY ~{total_hours} hours total (a focused weekend build)."
+    else:
+        scope_guidance = f"STRICTLY ~{total_hours} hours total (a realistic multi-week build)."
+
+    prompt = f"""
+You are advising a 1st/2nd-year university engineering student applying for {role_label} co-op jobs.
+Generate ONE cohesive, realistic, high-signal portfolio project that naturally combines ALL of the selected missing skills below.
+
+STUDENT CONTEXT:
+- Inferred interests/themes: {interests_str}
+- Skills they ALREADY know (leverage these!): {known_str}
+
+SELECTED MISSING SKILLS TO COMBINE:
+{skills_block}
+
+TIME BUDGET & SCOPE:
+- {scope_guidance}
+
+RULES:
+1. Combine every skill listed under SELECTED MISSING SKILLS TO COMBINE into ONE unified project—do NOT suggest unrelated side tools unless already in {known_str}.
+2. Tie the project directly to one of the student's actual inferred interests ({interests_str}).
+3. NO fake/simulated team theater: Never tell a solo student to invent fake teammates, fake "team velocity", or simulated user feedback.
+   - For Agile/Scrum: have them run a real solo build sprint using GitHub Projects/Linear on a small app (leveraging {known_str}) or triage real open-source GitHub issues.
+   - For Research/Roadmapping: pull real user complaints from public App Store reviews, Reddit, or Steam reviews.
+4. `deliverables`: provide exactly 3 concrete, publicly linkable artifacts proving the work is done.
+5. `resume_bullet`: provide 1 strong, honest resume bullet demonstrating all combined skills. NEVER invent fake percentages—use real scope, data, or validation facts.
+"""
+
+    client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+
+    max_retries = 3
+    parsed = None
+    for attempt in range(1, max_retries + 1):
+        try:
+            response = client.models.generate_content(
+                model=MODEL_NAME,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=UnifiedProjectIdea,
+                    temperature=0.6,
+                ),
+            )
+            parsed = UnifiedProjectIdea.model_validate_json(response.text)
+            break
+        except Exception as e:
+            if attempt == max_retries:
+                raise e
+            print(f"[Warning] Unified project gen failed (attempt {attempt}/{max_retries}): {e}. Retrying...")
+            time.sleep(attempt * 1.5)
+
+    return parsed.model_dump()
 
 
 def generate_projects_for_skills(

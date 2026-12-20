@@ -55,6 +55,17 @@ def init_db() -> None:
                 comment TEXT
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                run_id INTEGER,
+                event_name TEXT NOT NULL,
+                role_slug TEXT,
+                skill_id TEXT,
+                metadata TEXT
+            )
+        """)
         conn.commit()
 
 
@@ -124,5 +135,42 @@ def save_feedback(
                 VALUES (?, ?, ?, ?, ?)
                 """,
                 (now, run_id, rating, dismissed_skill_id, comment),
+            )
+            conn.commit()
+
+
+def log_event(
+    event_name: str,
+    run_id: int | None = None,
+    role_slug: str | None = None,
+    skill_id: str | None = None,
+    metadata: dict | None = None,
+) -> None:
+    """Log lightweight single-session KPI events."""
+    now = datetime.now(timezone.utc).isoformat()
+    meta_json = json.dumps(metadata) if metadata is not None else None
+
+    if USE_POSTGRES:
+        conn = get_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO events (created_at, run_id, event_name, role_slug, skill_id, metadata)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                    """,
+                    (now, run_id, event_name, role_slug, skill_id, meta_json),
+                )
+                conn.commit()
+        finally:
+            conn.close()
+    else:
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO events (created_at, run_id, event_name, role_slug, skill_id, metadata)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (now, run_id, event_name, role_slug, skill_id, meta_json),
             )
             conn.commit()

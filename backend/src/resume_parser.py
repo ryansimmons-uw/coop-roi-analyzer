@@ -1,4 +1,5 @@
 import os
+import re
 import time
 from pathlib import Path
 import pdfplumber
@@ -39,15 +40,40 @@ def extract_text_from_pdf(pdf_path: Path) -> str:
     return full_text
 
 
+def _exact_match_skills(resume_text: str, taxonomy: list[dict]) -> list[str]:
+    """Deterministic safety net so literal skill names on the resume are never dropped."""
+    lowered = resume_text.lower()
+    found = []
+    for skill in taxonomy:
+        sid = skill.get("slug") or skill.get("id")
+        if not sid:
+            continue
+        candidates = [skill.get("display_name", ""), *(skill.get("aliases") or [])]
+        for term in candidates:
+            term_clean = term.strip().lower()
+            if len(term_clean) < 3:
+                continue
+            pattern = rf"(?<![a-z0-9+#]){re.escape(term_clean)}(?![a-z0-9+#])"
+            if re.search(pattern, lowered):
+                found.append(sid)
+                break
+    return found
+
+
 def analyze_resume_with_llm(resume_text: str, taxonomy: list[dict]) -> dict:
     """
     Send resume text + dynamic skill catalog from Supabase to Gemini.
     Retries up to 3 times on temporary API spikes.
     """
+    sorted_taxonomy = sorted(
+        taxonomy,
+        key=lambda s: s.get("slug") or s.get("id") or "",
+    )
+
     skill_lines = []
     valid_ids = set()
 
-    for skill in taxonomy:
+    for skill in sorted_taxonomy:
         sid = skill.get("slug") or skill.get("id")
         if not sid:
             continue
@@ -68,9 +94,10 @@ VALID SKILL CATALOG:
 
 RULES:
 1. Return ONLY exact skill IDs from the catalog above in `matched_skill_ids`.
-2. Match a skill if the resume shows real evidence of using it OR an equivalent/specific tool inside that broader category (for example: a specific UI design tool counts toward UI prototyping, a specific spreadsheet/VBA tool counts toward spreadsheets, a specific cloud provider counts toward cloud platforms, and frameworks imply their underlying language). Account for standard synonyms and abbreviations.
-3. Do NOT guess skills that aren't supported by the resume.
-4. In `inferred_interests`, return 2 to 4 short domain/interest keywords inferred from their projects, clubs, or background (e.g., "fintech", "gaming", "sports", "analytics").
+2. 2. Match a skill ONLY when the resume explicitly names it, uses a direct synonym/dialect/abbreviation of that exact skill (e.g., "TS" -> typescript, "PostgreSQL"/"MySQL" -> sql), or names a code framework that strictly requires writing that language (e.g., "React" -> javascript).
+3. Do NOT infer lower-level infrastructure or query skills from managed BaaS/hosting platforms or high-level wrappers (e.g., using a BaaS/auth/hosting platform does NOT prove raw SQL, Linux, or DevOps knowledge unless explicitly stated). Be strictly consistent and conservative.
+4. Be strictly consistent and conservative: do NOT stretch vague concepts or guess unmentioned tools. Only include a skill if there is clear, concrete evidence in the resume text.
+5. In `inferred_interests`, return 2 to 4 short domain/interest keywords inferred from their projects, clubs, or background (e.g., "fintech", "gaming", "sports", "analytics").
 
 RESUME TEXT:
 \"\"\"
@@ -90,7 +117,7 @@ RESUME TEXT:
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
                     response_schema=ResumeAnalysis,
-                    temperature=0.1,
+                    temperature=0.0,
                 ),
             )
             parsed = ResumeAnalysis.model_validate_json(response.text)
@@ -101,7 +128,8 @@ RESUME TEXT:
             print(f"[Warning] Resume parse failed (attempt {attempt}/{max_retries}): {e}. Retrying...")
             time.sleep(attempt * 1.5)
 
-    clean_skills = [sid for sid in parsed.matched_skill_ids if sid in valid_ids]
+    exact_matches = _exact_match_skills(resume_text, sorted_taxonomy)
+    clean_skills = [sid for sid in [*exact_matches, *parsed.matched_skill_ids] if sid in valid_ids]
     unique_skills = list(dict.fromkeys(clean_skills))
 
     return {

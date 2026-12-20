@@ -8,6 +8,7 @@ except ImportError:
     from database import get_connection
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+TARGET_COMPETITIVE_PCT = 70.0
 
 
 def get_available_positions(min_postings: int = 3) -> list[dict[str, str]]:
@@ -43,13 +44,12 @@ def rank_skills_for_role(
     min_appearance: float = 0.10,
 ) -> list[dict[str, Any]]:
     """
-    Dynamically compute appearance % and ROI scores from Supabase tables
-    for a given position slug, excluding skills the user already knows.
+    Dynamically compute appearance %, ROI scores, and weighted fit deltas (+Δ% fit)
+    from Supabase tables for a given position slug, excluding skills the user already knows.
     """
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            # 1. Total postings count for this position
             cur.execute(
                 """
                 SELECT COUNT(*) AS total
@@ -65,7 +65,6 @@ def rank_skills_for_role(
             if total_postings == 0:
                 return []
 
-            # 2. Appearance count per skill within this position
             cur.execute(
                 """
                 SELECT
@@ -85,20 +84,29 @@ def rank_skills_for_role(
             )
             rows = cur.fetchall()
 
+        total_role_weight = 0.0
+        enriched = []
+        for row in rows:
+            app_target = row["mention_count"] / total_postings
+            effort = max(1, int(row["effort_hours"] or 10))
+            skill_weight = app_target * math.log2(effort + 1)
+            if app_target >= 0.05:
+                total_role_weight += skill_weight
+            enriched.append((row, app_target, effort, skill_weight))
+
         ranked = []
         already_known = set(matched_skill_ids)
 
-        for row in rows:
+        for row, app_target, effort, skill_weight in enriched:
             sid = row["skill_slug"]
             if sid in already_known:
                 continue
 
-            app_target = row["mention_count"] / total_postings
             if app_target < min_appearance:
                 continue
 
-            effort = max(1, int(row["effort_hours"] or 10))
             roi_score = app_target / math.log2(effort + 1)
+            fit_delta_pct = round((skill_weight / total_role_weight) * 100, 1) if total_role_weight > 0 else 0.0
 
             ranked.append({
                 "id": sid,
@@ -107,6 +115,7 @@ def rank_skills_for_role(
                 "effort_hours": effort,
                 "appearance_pct": round(app_target * 100, 1),
                 "roi_score": round(roi_score, 4),
+                "fit_delta_pct": fit_delta_pct,
             })
 
         ranked.sort(key=lambda item: item["roi_score"], reverse=True)
@@ -114,15 +123,17 @@ def rank_skills_for_role(
     finally:
         conn.close()
 
+
 def calculate_role_readiness(
     available_roles: list[dict[str, str]],
     matched_skill_ids: list[str],
 ) -> list[dict[str, Any]]:
     """
-    Effort-Weighted Equity Model:
-    Ranks roles by how much of the role's total technical investment (effort * demand)
-    the student ALREADY owns on their resume. 
-    Guarantees that higher match % strictly equals lower hours to bridge.
+    Practical Competitive Readiness Model:
+    1. Computes Demand x Depth Weighted Fit %: sum(appearance * log2(effort + 1)).
+    2. Calculates minimum hours needed to lift Weighted Fit % to TARGET_COMPETITIVE_PCT (70%)
+       by greedily closing the highest fit-gain-per-hour gaps first.
+    3. Ranks roles by lowest hours to reach 70% competitive fit (ties broken by highest fit %).
     """
     already_known = set(matched_skill_ids)
     role_scores = []
@@ -130,38 +141,57 @@ def calculate_role_readiness(
     for role in available_roles:
         slug = role["slug"]
         ranked_skills = rank_skills_for_role(slug, matched_skill_ids=[], min_appearance=0.05)
-        
+
         if not ranked_skills or len(ranked_skills) < 4:
             continue
 
-        total_demand_hours = 0.0
-        hours_owned = 0.0
+        total_weight = 0.0
+        weight_owned = 0.0
+        missing_skills = []
 
         for s in ranked_skills:
-            # Weighted effort = hours to learn * market probability of asking for it
-            weight = s["appearance_pct"] / 100.0
-            skill_weighted_hours = s["effort_hours"] * weight
-            
-            total_demand_hours += skill_weighted_hours
+            weight = (s["appearance_pct"] / 100.0) * math.log2(s["effort_hours"] + 1)
+            total_weight += weight
             if s["id"] in already_known:
-                hours_owned += skill_weighted_hours
+                weight_owned += weight
+            else:
+                missing_skills.append((s["effort_hours"], weight))
 
-        if total_demand_hours == 0:
+        if total_weight == 0:
             continue
 
-        # Hours needed to bridge remaining gap
-        hours_to_bridge = max(4, round(total_demand_hours - hours_owned))
-        
-        # Effective Readiness %: what % of total technical equity do you own?
-        match_pct = round((hours_owned / total_demand_hours) * 100, 1)
+        raw_pct = (weight_owned / total_weight) * 100.0
+        match_pct = round(raw_pct, 1)
+
+        hours_to_competitive = 0.0
+        if raw_pct < TARGET_COMPETITIVE_PCT:
+            missing_with_eff = []
+            for effort_h, w in missing_skills:
+                delta_pct = (w / total_weight) * 100.0
+                if delta_pct > 0:
+                    missing_with_eff.append((delta_pct / effort_h, effort_h, delta_pct))
+
+            missing_with_eff.sort(key=lambda item: item[0], reverse=True)
+
+            running_pct = raw_pct
+            for _, effort_h, delta_pct in missing_with_eff:
+                if running_pct >= TARGET_COMPETITIVE_PCT:
+                    break
+                needed_pct = TARGET_COMPETITIVE_PCT - running_pct
+                fraction = min(1.0, needed_pct / delta_pct)
+                hours_to_competitive += effort_h * fraction
+                running_pct += delta_pct * fraction
+
+        rounded_hours = round(hours_to_competitive)
+        if raw_pct < TARGET_COMPETITIVE_PCT and rounded_hours == 0:
+            rounded_hours = 1
 
         role_scores.append({
             "slug": slug,
             "display_name": role["display_name"],
-            "hours_to_bridge": hours_to_bridge,
             "match_pct": match_pct,
+            "hours_to_competitive": rounded_hours,
         })
 
-    # Sort strictly by lowest hours to bridge (which mathematically equals highest match %)
-    role_scores.sort(key=lambda r: r["hours_to_bridge"])
+    role_scores.sort(key=lambda r: (r["hours_to_competitive"], -r["match_pct"]))
     return role_scores
