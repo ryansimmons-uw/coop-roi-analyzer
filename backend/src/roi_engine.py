@@ -8,6 +8,8 @@ except ImportError:
     from database import get_connection
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+MIN_COMPETITIVE_PCT = 65.0
 TARGET_COMPETITIVE_PCT = 70.0
 
 
@@ -44,8 +46,8 @@ def rank_skills_for_role(
     min_appearance: float = 0.10,
 ) -> list[dict[str, Any]]:
     """
-    Dynamically compute appearance %, ROI scores, and weighted fit deltas (+Δ% fit)
-    from Supabase tables for a given position slug, excluding skills the user already knows.
+    Dynamically compute appearance %, ROI scores (appearance / log2(effort + 1)),
+    and weighted fit deltas (+Δ% fit) from Supabase tables.
     """
     conn = get_connection()
     try:
@@ -131,9 +133,10 @@ def calculate_role_readiness(
     """
     Practical Competitive Readiness Model:
     1. Computes Demand x Depth Weighted Fit %: sum(appearance * log2(effort + 1)).
-    2. Calculates minimum hours needed to lift Weighted Fit % to TARGET_COMPETITIVE_PCT (70%)
-       by greedily closing the highest fit-gain-per-hour gaps first.
-    3. Ranks roles by lowest hours to reach 70% competitive fit (ties broken by highest fit %).
+    2. Calculates minimum WHOLE-skill hours needed to enter the 65%-70% competitive band
+       (using Top-5 >=10% appearance first sorted by fit_delta / effort, then overflow;
+       stops once >=65% if the next skill would overshoot 70%).
+    3. Ranks roles by lowest hours to reach 65%-70% competitive fit.
     """
     already_known = set(matched_skill_ids)
     role_scores = []
@@ -147,7 +150,8 @@ def calculate_role_readiness(
 
         total_weight = 0.0
         weight_owned = 0.0
-        missing_skills = []
+        missing_primary = []   # >= 10% appearance (already sorted by roi_score desc)
+        missing_fallback = []  # 5% - 9.9% appearance
 
         for s in ranked_skills:
             weight = (s["appearance_pct"] / 100.0) * math.log2(s["effort_hours"] + 1)
@@ -155,7 +159,10 @@ def calculate_role_readiness(
             if s["id"] in already_known:
                 weight_owned += weight
             else:
-                missing_skills.append((s["effort_hours"], weight))
+                if s["appearance_pct"] >= 10.0:
+                    missing_primary.append((s["effort_hours"], weight))
+                else:
+                    missing_fallback.append((s["effort_hours"], weight))
 
         if total_weight == 0:
             continue
@@ -163,34 +170,37 @@ def calculate_role_readiness(
         raw_pct = (weight_owned / total_weight) * 100.0
         match_pct = round(raw_pct, 1)
 
-        hours_to_competitive = 0.0
-        if raw_pct < TARGET_COMPETITIVE_PCT:
-            missing_with_eff = []
-            for effort_h, w in missing_skills:
-                delta_pct = (w / total_weight) * 100.0
-                if delta_pct > 0:
-                    missing_with_eff.append((delta_pct / effort_h, effort_h, delta_pct))
+        hours_to_competitive = 0
+        if raw_pct < MIN_COMPETITIVE_PCT:
+            top_5_pool = missing_primary[:5] if len(missing_primary) >= 5 else (missing_primary + missing_fallback)[:5]
+            overflow_pool = missing_primary[5:] + missing_fallback if len(missing_primary) >= 5 else (missing_primary + missing_fallback)[5:]
 
-            missing_with_eff.sort(key=lambda item: item[0], reverse=True)
+            def sort_by_eff(pool):
+                items = []
+                for effort_h, w in pool:
+                    delta_pct = (w / total_weight) * 100.0
+                    if delta_pct > 0:
+                        items.append((delta_pct / effort_h, effort_h, delta_pct))
+                items.sort(key=lambda item: item[0], reverse=True)
+                return items
 
             running_pct = raw_pct
-            for _, effort_h, delta_pct in missing_with_eff:
-                if running_pct >= TARGET_COMPETITIVE_PCT:
+            for pool in (sort_by_eff(top_5_pool), sort_by_eff(overflow_pool)):
+                for _, effort_h, delta_pct in pool:
+                    if running_pct >= TARGET_COMPETITIVE_PCT:
+                        break
+                    if running_pct >= MIN_COMPETITIVE_PCT and (running_pct + delta_pct) > TARGET_COMPETITIVE_PCT:
+                        break
+                    hours_to_competitive += effort_h
+                    running_pct += delta_pct
+                if running_pct >= MIN_COMPETITIVE_PCT:
                     break
-                needed_pct = TARGET_COMPETITIVE_PCT - running_pct
-                fraction = min(1.0, needed_pct / delta_pct)
-                hours_to_competitive += effort_h * fraction
-                running_pct += delta_pct * fraction
-
-        rounded_hours = round(hours_to_competitive)
-        if raw_pct < TARGET_COMPETITIVE_PCT and rounded_hours == 0:
-            rounded_hours = 1
 
         role_scores.append({
             "slug": slug,
             "display_name": role["display_name"],
             "match_pct": match_pct,
-            "hours_to_competitive": rounded_hours,
+            "hours_to_competitive": hours_to_competitive,
         })
 
     role_scores.sort(key=lambda r: (r["hours_to_competitive"], -r["match_pct"]))

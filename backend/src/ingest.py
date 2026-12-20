@@ -118,7 +118,7 @@ def ingest_postings_batch(raw_postings: list[dict]):
             existing_skills = get_existing_skills(cur)
             existing_positions = get_existing_positions(cur)
 
-            batch_size = 10
+            batch_size = 1
             for i in range(0, len(new_postings), batch_size):
                 batch = new_postings[i:i + batch_size]
 
@@ -148,8 +148,8 @@ If a job posting is mechanical engineering, civil, chemical, electrical hardware
 
 If a posting belongs to an OUT-OF-SCOPE domain (e.g., Civil Engineering, Geotechnical, Structural, Mechanical, Chemical, Finance, Accounting, Legal, HR, Marketing, Sales, Supply Chain, Nursing), set its `position_slug` to "out_of_scope". The ingestion engine will automatically drop it.
 
-ALREADY KNOWN POSITION SLUGS (reuse these if the posting fits): [{known_positions_str}]
-ALREADY KNOWN SKILL SLUGS (reuse these whenever a skill matches): [{known_skills_str}]
+ALREADY KNOWN POSITION SLUGS: [{known_positions_str}]
+ALREADY KNOWN SKILL SLUGS: [{known_skills_str}]
 
 Return a JSON object with a single key "postings" containing an array of objects. Each object must have:
 - "original_id": string (exact input posting id)
@@ -157,7 +157,9 @@ Return a JSON object with a single key "postings" containing an array of objects
 - "position_display_name": clean, standard industry title. NEVER invent hyper-specific titles like 'Operations Technical Data Analyst' or copy team/company words.
 - "extracted_skills": array of concrete, learnable tools AND concrete, demonstrable domain practices/methodologies explicitly requested in the posting.
     - Exclude vague personality traits and universal soft skills (e.g., communication, teamwork, leadership, fast-paced).
-    - Reuse a slug from ALREADY KNOWN SKILL SLUGS whenever the underlying concept is the same, rather than creating a synonym.
+    - DEDUPLICATION RULE:
+        - REUSE a slug from ALREADY KNOWN SKILL SLUGS only if it is a direct synonym for the exact same tool (e.g. "Postgres" -> reuse "sql" or "postgresql"; "JS" -> reuse "javascript").
+        - DO NOT collapse distinct major tools, platforms, or languages into broad buckets. If a posting asks for a distinct technical tool (e.g., Figma, Linux, Docker, AWS, Tableau, Postman) that is NOT in the known list, YOU MUST CREATE A NEW SKILL SLUG FOR IT.
     - "slug": concise lowercase snake_case representing the broad, standard skill concept.
     - "name": clean human-readable skill name.
     - "category": 'tool' (software, language, framework, equipment) or 'practice' (concrete methodology, analytical workflow, or technical discipline).

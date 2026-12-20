@@ -30,7 +30,14 @@
               50: '#2e2410', 100: '#3d2f12', 200: '#6b5314', 600: '#fbbf24',
               700: '#fcd34d', 800: '#fde68a', 900: '#fef3c7'
             },
-            rose: { 500: '#fb7185', 600: '#fb7185' }
+            rose: { 500: '#fb7185', 600: '#fb7185' },
+            /* semantic tokens (results view) */
+            canvas: '#16252b',
+            ink: '#f3f8f9',
+            mute: '#9db5bb',
+            faint: '#7d9ba3',
+            line: '#24383f',
+            accent: { DEFAULT: '#2dd4bf', dark: '#14b8a6', soft: '#0f2f31' }
           }
         }
       }
@@ -42,7 +49,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root { color-scheme: dark; }
-    body { font-family: 'Inter', sans-serif; }
+    body { font-family: 'Inter', sans-serif; font-feature-settings: 'tnum' 1, 'cv11' 1; -webkit-font-smoothing: antialiased; }
     input[type="checkbox"] { accent-color: #14b8a6; }
 
     /* ---------- Ambient teal light behind the glass ---------- */
@@ -57,13 +64,14 @@
     .ambient .a3 { width: 360px; height: 360px; left: 38%; top: -120px;
       background: radial-gradient(circle, rgba(45,212,191,.16), rgba(45,212,191,0) 70%); filter: blur(20px); }
 
-    /* ---------- Glass surfaces (every former white card) ---------- */
-    body .bg-white {
+    /* ---------- Glass surfaces ---------- */
+    body .bg-white, .card {
       background: linear-gradient(145deg, rgba(255,255,255,.09), rgba(255,255,255,.03));
       -webkit-backdrop-filter: blur(22px) saturate(160%);
       backdrop-filter: blur(22px) saturate(160%);
       box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 10px 40px -12px rgba(0,0,0,.55);
     }
+    .card { border: 1px solid #24383f; border-radius: 16px; }
     body header.bg-white {
       background: rgba(7,13,16,.62);
       box-shadow: 0 1px 0 rgba(94,234,212,.08);
@@ -76,7 +84,6 @@
         0 30px 80px -20px rgba(0,0,0,.65),
         0 0 60px -20px rgba(20,184,166,.35);
     }
-    /* step circles stay solid so numbers/ticks read clearly */
     body .step-circle.bg-white { background: #0a1316; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
     /* ---------- Glass-refracting teal shapes behind the upload card ---------- */
@@ -90,16 +97,23 @@
 
     /* ---------- Primary buttons ---------- */
     body #analyze-btn:not(:disabled),
-    body .btn-teal-primary:not(:disabled) {
+    body .btn-teal-primary:not(:disabled),
+    body .btn-primary:not(:disabled) {
       background: linear-gradient(135deg, #14b8a6, #0d9488);
       color: #031311;
       box-shadow: 0 8px 30px -8px rgba(20,184,166,.65), inset 0 1px 0 rgba(255,255,255,.35);
     }
     body #analyze-btn:not(:disabled):hover,
-    body .btn-teal-primary:not(:disabled):hover {
+    body .btn-teal-primary:not(:disabled):hover,
+    body .btn-primary:not(:disabled):hover {
       background: linear-gradient(135deg, #2dd4bf, #14b8a6);
       box-shadow: 0 10px 36px -6px rgba(45,212,191,.75), inset 0 1px 0 rgba(255,255,255,.4);
     }
+    .btn-primary { font-weight: 600; border-radius: 12px; transition: all .15s; }
+    .btn-primary:disabled { background: #24383f; color: #7d9ba3; cursor: not-allowed; }
+    .btn-ghost { background: rgba(255,255,255,.07); color: #e6eef0; font-weight: 600; border-radius: 10px; transition: background .15s; }
+    .btn-ghost:hover:not(:disabled) { background: rgba(255,255,255,.13); }
+    .btn-ghost:disabled { opacity: .4; cursor: not-allowed; }
 
     /* ---------- Hero text ---------- */
     .hero-title { letter-spacing: -0.03em; line-height: 1.05; }
@@ -107,11 +121,21 @@
       background: linear-gradient(120deg, #5eead4, #14b8a6 60%, #0d9488);
       -webkit-background-clip: text; background-clip: text; color: transparent;
     }
+
+    /* ---------- Results view components ---------- */
+    .fit-track { position: relative; height: 6px; width: 100%; background: #24383f; border-radius: 9999px; overflow: hidden; display: flex; }
+    .fit-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; opacity: .5; left: 70%; }
+
+    .row-actions a, .row-actions button { color: #9db5bb; transition: color .15s; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+    .row-actions a:hover, .row-actions button:hover { color: #f3f8f9; text-decoration-color: currentColor; }
+
+    .menu-panel { background: rgba(9,17,20,.97); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px);
+      box-shadow: 0 24px 60px -12px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.04); }
+    #role-fits[data-open="true"] .chev { transform: rotate(180deg); }
   </style>
 </head>
 <body class="bg-[#070d10] text-slate-900 min-h-screen">
 
-  <!-- Ambient teal glow (gives the glass something to blur) -->
   <div class="ambient" aria-hidden="true">
     <span class="a1"></span>
     <span class="a2"></span>
@@ -119,7 +143,7 @@
   </div>
 
   <header class="border-b bg-white border-slate-200 sticky top-0 z-50">
-    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
       <div class="flex items-center space-x-2">
         <div class="bg-indigo-600 text-white p-2 rounded-lg font-bold text-lg leading-none">ROI</div>
         <span class="font-bold text-xl tracking-tight text-slate-800">Co-op Skill Analyzer</span>
@@ -130,27 +154,40 @@
     </div>
   </header>
 
-  <main class="relative z-10 max-w-6xl mx-auto px-4 py-10">
+  <main class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-8">
 
     <!-- UPLOAD VIEW -->
     <div id="upload-view">
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center lg:min-h-[calc(100vh-11rem)]">
 
-        <!-- LEFT: headline + description -->
         <div class="text-left">
           <h1 class="hero-title text-4xl sm:text-5xl lg:text-6xl font-bold text-slate-900 mb-5">Find Your Highest-ROI <span class="hero-accent">Skill Gaps</span></h1>
           <p class="text-slate-500 text-base sm:text-lg max-w-md leading-relaxed">Upload your resume and select one or more target co-op roles. Selecting multiple roles optimizes for the best skills across all of them combined.</p>
+
+          <div class="mt-9 flex items-center gap-6 sm:gap-8">
+            <div>
+              <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-none">700+</div>
+              <div class="text-sm text-slate-500 mt-1.5">Listings</div>
+            </div>
+            <div class="self-stretch w-px bg-slate-200"></div>
+            <div>
+              <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-none">50+</div>
+              <div class="text-sm text-slate-500 mt-1.5">Skills</div>
+            </div>
+            <div class="self-stretch w-px bg-slate-200"></div>
+            <div>
+              <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-none">ROI</div>
+              <div class="text-sm text-slate-500 mt-1.5">Based</div>
+            </div>
+          </div>
         </div>
 
-        <!-- RIGHT: upload card -->
         <div class="relative">
           <span class="orb orb-1" aria-hidden="true"></span>
           <span class="orb orb-2" aria-hidden="true"></span>
           <span class="orb orb-3" aria-hidden="true"></span>
 
           <div class="glass-card relative z-10 bg-white rounded-2xl border border-slate-200 p-8">
-
-            <!-- PDF Dropzone -->
             <label for="resume-input" class="border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-xl p-7 flex flex-col items-center justify-center cursor-pointer transition-colors bg-slate-50/50 hover:bg-indigo-50/20">
               <i data-lucide="upload-cloud" class="w-9 h-9 text-slate-400 mb-2.5"></i>
               <span id="file-label" class="text-sm font-medium text-slate-700 mb-1">Click to upload your resume</span>
@@ -158,7 +195,6 @@
               <input id="resume-input" type="file" accept=".pdf" class="hidden" onchange="handleFileSelect(event)">
             </label>
 
-            <!-- Multi-Select Checkboxes for Target Positions -->
             <div class="mt-6">
               <div class="flex items-center justify-between mb-2">
                 <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Target Co-op Positions (Select 1 or more)</span>
@@ -169,12 +205,10 @@
               </div>
             </div>
 
-            <!-- Submit Button -->
             <button id="analyze-btn" onclick="submitAnalysis()" disabled class="mt-6 w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl transition-all shadow-sm">
               Analyze My Resume
             </button>
 
-            <!-- 4-Step Loading Stepper (Initial Resume Analysis) -->
             <div id="initial-stepper" class="hidden mt-7 pt-6 border-t border-slate-100">
               <div class="relative flex items-start justify-between">
                 <div class="absolute top-3.5 left-6 right-6 h-0.5 bg-slate-200 -z-0">
@@ -215,51 +249,76 @@
     <!-- RESULTS DASHBOARD -->
     <div id="results-view" class="hidden space-y-6">
 
-      <!-- Top Profile Strip: Matched Skills (Left) + Inferred Themes (Side) -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <!-- Profile strip -->
+      <div class="card px-5 py-4">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 flex-1">
-            <!-- Matched Skills -->
-            <div class="md:col-span-2">
-              <div class="flex items-center space-x-2 mb-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Your Matched &amp; Confirmed Skills</span>
-                <span id="matched-count-badge" class="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full"></span>
-              </div>
-              <div id="matched-skills-pills" class="flex flex-wrap gap-1.5"></div>
+          <div class="space-y-2 flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-faint">Your skills (<span id="matched-count-badge">0</span>)</span>
+              <div id="matched-skills-pills" class="inline-flex flex-wrap gap-1.5"></div>
             </div>
-
-            <!-- Inferred Themes -->
-            <div class="md:border-l md:border-slate-100 md:pl-4">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 block mb-2">Inferred Themes</span>
-              <div id="inferred-themes-pills" class="flex flex-wrap gap-1.5"></div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-faint">Interests</span>
+              <div id="inferred-themes-pills" class="inline-flex flex-wrap items-center gap-1.5"></div>
             </div>
           </div>
 
-          <button onclick="resetApp()" class="self-start lg:self-center text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap">
+          <button onclick="resetApp()" class="btn-ghost self-start lg:self-center text-xs px-3.5 py-2 whitespace-nowrap">
             Upload New Resume
           </button>
         </div>
       </div>
 
-      <!-- 2-Column Workspace: Main Skill Gaps + Unified Project (Left 2/3) + Closest Roles Ranking (Right 1/3) -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] gap-6 items-start">
 
-        <!-- LEFT MAIN COLUMN: Skill Gaps + Unified Project -->
-        <div class="lg:col-span-2 space-y-4">
+        <!-- LEFT: selected role + ranked skills -->
+        <div class="space-y-4 min-w-0">
 
-          <!-- Active Target Header + Quick Return to Combined View -->
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div class="flex items-center space-x-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Top 5 Missing High-ROI Skills For</span>
-                <span id="combined-badge" class="hidden text-[10px] font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">Combined Optimization</span>
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-accent">Selected role</span>
+                <span id="combined-badge" class="hidden text-[10px] font-semibold bg-accent-soft text-accent px-2 py-0.5 rounded-full">Combined optimization</span>
               </div>
-              <h2 id="active-role-title" class="text-xl font-bold text-slate-900"></h2>
+              <h2 id="active-role-title" class="text-3xl font-bold tracking-tight mt-0.5"></h2>
+            </div>
+
+            <!-- Feedback -->
+            <div class="flex flex-col sm:items-end gap-2 flex-shrink-0">
+              <h4 class="text-xs font-medium text-mute sm:text-right sm:max-w-[230px]">Were these skill gap rankings accurate and useful?</h4>
+              <div id="feedback-buttons" class="flex gap-2">
+                <button onclick="sendFeedback(1)" class="btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs">
+                  <i data-lucide="thumbs-up" class="w-3.5 h-3.5"></i>
+                  <span>Yes, spot on</span>
+                </button>
+                <button onclick="sendFeedback(-1)" class="btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs">
+                  <i data-lucide="thumbs-down" class="w-3.5 h-3.5"></i>
+                  <span>Needs work</span>
+                </button>
+              </div>
+              <p id="feedback-msg" class="hidden text-xs text-accent font-medium">Thank you for your feedback!</p>
+            </div>
+          </div>
+
+          <!-- Closest roles dropdown -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div id="role-fits" class="relative" data-open="false">
+              <button id="role-fits-btn" type="button" onclick="toggleRoleFits()" aria-haspopup="true" aria-expanded="false" class="btn-ghost inline-flex items-center gap-2 text-sm px-4 py-2.5 border border-slate-200">
+                <i data-lucide="target" class="w-4 h-4 text-accent"></i>
+                <span>See the positions you're closest to</span>
+                <i data-lucide="chevron-down" class="chev w-4 h-4 text-faint transition-transform"></i>
+              </button>
+              <div id="role-fits-panel" class="menu-panel hidden absolute left-0 top-full mt-2 z-40 w-[min(440px,92vw)] rounded-2xl border border-slate-200 p-3">
+                <p class="px-2 pb-2 text-xs text-faint">Ranked by fastest path to a competitive fit.</p>
+                <div id="readiness-sidebar-list" class="space-y-2 max-h-[60vh] overflow-y-auto"></div>
+              </div>
             </div>
             <div id="combined-return-wrap"></div>
           </div>
 
-          <!-- 2-Step Loading Stepper (When clicking "View missing skills") -->
+          <h3 class="text-xl sm:text-2xl font-bold tracking-tight pt-2">Highest ROI Skills You're Missing</h3>
+
+
           <div id="switch-stepper" class="hidden bg-white rounded-2xl border border-slate-200 p-8">
             <p class="text-xs font-semibold text-center text-slate-500 mb-6" id="switch-stepper-label">Updating role analysis...</p>
             <div class="relative flex items-start justify-between max-w-md mx-auto">
@@ -281,37 +340,15 @@
             </div>
           </div>
 
-          <!-- Top 5 Selectable Skill Gap Cards Container -->
-          <div id="recommendations-container" class="space-y-3"></div>
 
-          <!-- Unified Project Card Container -->
-          <div id="unified-project-container"></div>
+          <div id="recommendations-container" class="card divide-y divide-line overflow-hidden"></div>
 
-          <!-- Feedback Footer -->
-          <div class="bg-white rounded-xl border border-slate-200 p-5 text-center">
-            <h4 class="font-semibold text-slate-800 text-sm mb-1">Were these skill gap rankings accurate and useful?</h4>
-            <div id="feedback-buttons" class="flex justify-center space-x-3 mt-3">
-              <button onclick="sendFeedback(1)" class="flex items-center space-x-1.5 px-4 py-1.5 border rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50">
-                <i data-lucide="thumbs-up" class="w-3.5 h-3.5 text-emerald-600"></i>
-                <span>Yes, spot on</span>
-              </button>
-              <button onclick="sendFeedback(-1)" class="flex items-center space-x-1.5 px-4 py-1.5 border rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50">
-                <i data-lucide="thumbs-down" class="w-3.5 h-3.5 text-rose-600"></i>
-                <span>Needs work</span>
-              </button>
-            </div>
-            <p id="feedback-msg" class="hidden text-xs text-emerald-600 font-medium mt-2">Thank you for your feedback!</p>
-          </div>
         </div>
 
-        <!-- RIGHT SIDEBAR: Closest Role Fits -->
-        <aside class="lg:col-span-1 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm lg:sticky lg:top-24">
-          <div class="border-b border-slate-100 pb-3 mb-4">
-            <h3 class="text-sm font-bold text-slate-900">Closest Role Fits</h3>
-            <p class="text-[11px] text-slate-500 mt-0.5">Ranked by time to reach competitive fit.</p>
-          </div>
-          <div id="readiness-sidebar-list" class="space-y-3"></div>
-        </aside>
+        <!-- RIGHT: Unified build plan -->
+        <div class="lg:sticky lg:top-20">
+          <div id="unified-project-container"></div>
+        </div>
 
       </div>
     </div>
@@ -561,9 +598,13 @@
       }
     }
 
+    function getSkillPool(d) {
+      return [...(d.skills || []), ...(d.backup_skills || [])];
+    }
+
     function getCheckedSkills(currentData) {
       const checkedSet = new Set(currentData.checked_skill_ids || []);
-      return currentData.skills.filter(s => checkedSet.has(s.id));
+      return getSkillPool(currentData).filter(s => checkedSet.has(s.id));
     }
 
     function getFitSummary(currentData) {
@@ -593,6 +634,7 @@
         metadata: { checked: nowChecked, rank: rank, selected_total_hours: totalHours },
       });
 
+      renderSkillRows();
       renderUnifiedProject();
     }
 
@@ -602,9 +644,9 @@
       return a !== b;
     }
 
-    function selectSkillsToTarget(skills, currentFitPct, targetPct = 70.0) {
+    function selectSkillsToTarget(skills, currentFitPct, targetPct = 70.0, minPct = 65.0, maxSkills = 3) {
       if (!skills || skills.length === 0) return [];
-      if (currentFitPct >= targetPct) return skills.slice(0, 2).map(s => s.id);
+      if (currentFitPct >= minPct) return skills.slice(0, 2).map(s => s.id);
 
       const byEfficiency = [...skills].sort((a, b) => {
         const effA = (a.fit_delta_pct || 0) / Math.max(1, a.effort_hours || 1);
@@ -614,15 +656,17 @@
 
       const chosenIds = new Set();
       let runningFit = currentFitPct;
-      for (const s of byEfficiency) {
+      for (const s of byEfficiency.slice(0, maxSkills)) {
+        const delta = s.fit_delta_pct || 0;
         if (runningFit >= targetPct) break;
+        if (runningFit >= minPct && (runningFit + delta) > targetPct) break;
         chosenIds.add(s.id);
-        runningFit += (s.fit_delta_pct || 0);
+        runningFit += delta;
       }
 
       return skills.filter(s => chosenIds.has(s.id)).map(s => s.id);
     }
-    
+
     async function regenerateUnifiedProject(autoTriggered = false) {
       const currentData = roleCache[activeCacheKey];
       if (!currentData) return;
@@ -666,7 +710,7 @@
     function buildProjectSpecText(currentData) {
       const p = currentData.unified_project;
       const { totalHours, baseFit, projectedFit } = getFitSummary(currentData);
-      const activeSkills = currentData.skills.filter(s => (currentData.project_skill_ids || []).includes(s.id));
+      const activeSkills = getSkillPool(currentData).filter(s => (currentData.project_skill_ids || []).includes(s.id));
       const skillNames = activeSkills.map(s => `${s.display_name} (~${s.effort_hours}h)`).join(', ');
       const deliverables = (p.deliverables || []).map(d => `- [ ] ${d}`).join('\n');
 
@@ -688,7 +732,7 @@ ${deliverables}
     function buildStarterPromptText(currentData) {
       const p = currentData.unified_project;
       const { totalHours } = getFitSummary(currentData);
-      const activeSkills = currentData.skills.filter(s => (currentData.project_skill_ids || []).includes(s.id));
+      const activeSkills = getSkillPool(currentData).filter(s => (currentData.project_skill_ids || []).includes(s.id));
       const skillNames = activeSkills.map(s => s.display_name).join(', ');
       const knownNames = (globalProfile.matched_skills || []).map(s => s.display_name).join(', ') || 'basic programming';
       const deliverables = (p.deliverables || []).map((d, i) => `${i + 1}. ${d}`).join('\n');
@@ -767,6 +811,76 @@ PACING INSTRUCTIONS:
       setTimeout(() => { btn.innerText = 'Copy'; }, 1500);
     }
 
+    function renderSkillRows() {
+      const currentRoleData = roleCache[activeCacheKey];
+      const container = document.getElementById('recommendations-container');
+      container.innerHTML = '';
+
+      if (!currentRoleData || currentRoleData.skills.length === 0) {
+        container.innerHTML = `<div class="p-8 text-center text-sm text-mute">No major missing skill gaps found for this selection!</div>`;
+        return;
+      }
+
+      const isCombined = currentRoleData.selected_roles.length > 1;
+      const checkedSet = new Set(currentRoleData.checked_skill_ids || []);
+
+      const pool = getSkillPool(currentRoleData).slice(0, 10);
+      const canExpand = pool.length > currentRoleData.skills.length;
+      const expanded = !!currentRoleData.expanded && canExpand;
+      const visibleSkills = expanded ? pool : currentRoleData.skills;
+
+      visibleSkills.forEach((s, idx) => {
+        const isChecked = checkedSet.has(s.id);
+        const row = document.createElement('div');
+        row.id = `card-${s.id}`;
+        row.className = `skill-row px-4 sm:px-5 py-4 transition-colors border-l-[3px] ${
+          isChecked ? 'border-l-accent bg-accent-soft/60' : 'border-l-transparent hover:bg-canvas/60'
+        }`;
+
+        row.innerHTML = `
+          <div class="flex items-start gap-3 sm:gap-4">
+            <span class="w-11 flex-shrink-0 text-center text-3xl font-extrabold leading-none tabular-nums pt-0.5 ${idx === 0 ? 'text-accent' : 'text-slate-400'}" title="Rank ${idx + 1} by ROI"><span class="text-sm font-bold opacity-60 align-top mr-px">#</span>${idx + 1}</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2 min-w-0">
+                  <h3 class="text-base font-semibold truncate">${s.display_name}</h3>
+                  ${idx === 0 ? '<span class="text-[10px] font-bold text-accent bg-accent-soft rounded px-1.5 py-0.5 uppercase tracking-wide flex-shrink-0">Highest ROI</span>' : ''}
+                </div>
+                <span class="text-sm font-bold text-accent flex-shrink-0">+${s.fit_delta_pct}% fit</span>
+              </div>
+
+              <div class="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-mute">
+                <div class="flex items-center gap-x-2">
+                  <span>${s.appearance_pct}% of ${isCombined ? 'roles' : 'postings'}</span>
+                  <span class="text-line">|</span>
+                  <span>~${s.effort_hours}h</span>
+                </div>
+                <div class="row-actions flex items-center gap-3 font-medium">
+                  <button onclick="dismissSkill('${s.id}', ${idx + 1})" class="whitespace-nowrap">I already know this</button>
+                  <a href="${s.youtube_url}" target="_blank" onclick="trackEvent('tutorial_clicked', { skillId: '${s.id}', metadata: { rank: ${idx + 1} } })" class="whitespace-nowrap">Tutorials →</a>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      if (canExpand) {
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.onclick = toggleMoreSkills;
+        more.className = 'w-full flex items-center justify-center gap-1.5 py-3.5 text-sm font-semibold text-mute hover:text-ink hover:bg-white/5 transition-colors';
+        more.innerHTML = expanded
+          ? 'Show Less <i data-lucide="chevron-up" class="w-4 h-4"></i>'
+          : 'View More <i data-lucide="chevron-down" class="w-4 h-4"></i>';
+        container.appendChild(more);
+      }
+
+      lucide.createIcons();
+    }
+
     function renderUnifiedProject() {
       const currentData = roleCache[activeCacheKey];
       const box = document.getElementById('unified-project-container');
@@ -778,69 +892,99 @@ PACING INSTRUCTIONS:
       const { checkedSkills, totalHours, baseFit, projectedFit } = getFitSummary(currentData);
       const changed = isSelectionChanged(currentData);
       const p = currentData.unified_project;
+      const gainPct = Math.max(0, Number((projectedFit - baseFit).toFixed(1)));
 
       const deliverablesHtml = p
-        ? (p.deliverables || []).map(d => `<li class="flex items-start text-xs text-slate-600"><span class="mr-2 text-indigo-500 font-bold">•</span><span>${d}</span></li>`).join('')
+        ? (p.deliverables || []).map(d => `<li class="flex items-start gap-2 text-sm text-mute leading-snug"><i data-lucide="check" class="w-3.5 h-3.5 text-accent mt-0.5 flex-shrink-0"></i><span>${d}</span></li>`).join('')
         : '';
 
-      const selectedLabels = checkedSkills.map(s => s.display_name).join(' + ') || 'No skills selected';
+      const skillsHtml = checkedSkills.map(s => `<span class="inline-flex items-center gap-1.5 bg-accent-soft text-accent border border-accent/30 rounded-lg pl-2.5 pr-1.5 py-1 text-xs font-semibold">${s.display_name}<span class="text-faint font-medium">~${s.effort_hours}h</span><button type="button" onclick="removePlanSkill('${s.id}')" aria-label="Remove ${s.display_name}" title="Remove" class="ml-0.5 rounded p-0.5 text-accent/70 hover:text-white hover:bg-white/10 transition-colors"><i data-lucide="x" class="w-3 h-3"></i></button></span>`).join('');
+      const addableSkills = getSkillPool(currentData).slice(0, 10).filter(s => !(currentData.checked_skill_ids || []).includes(s.id));
+      const addListHtml = addableSkills.length > 0
+        ? addableSkills.map(s => `<button type="button" onclick="addPlanSkill('${s.id}')" class="w-full flex items-center justify-between gap-3 text-left px-3 py-2 rounded-lg hover:bg-white/5 transition-colors"><span class="text-sm font-semibold">${s.display_name}</span><span class="text-xs text-mute whitespace-nowrap">~${s.effort_hours}h · <span class="text-accent font-semibold">+${s.fit_delta_pct}% fit</span></span></button>`).join('')
+        : '<p class="px-3 py-2 text-xs text-faint">All skills are already in your plan.</p>';
 
       box.innerHTML = `
-        <div class="bg-white rounded-2xl border-2 border-indigo-200/80 p-6 shadow-sm space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-            <div>
-              <div class="flex items-center space-x-2">
-                <i data-lucide="sparkles" class="w-4 h-4 text-indigo-400"></i>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Unified Portfolio Build Plan</span>
+        <div class="card p-6 space-y-5">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-4 h-4 text-accent flex-shrink-0"></i>
+                <span class="text-sm font-semibold">Your build plan</span>
               </div>
-              <p class="text-xs text-slate-500 mt-1">Combining: <span class="font-semibold text-slate-800">${selectedLabels}</span></p>
+              <p class="text-xs text-faint mt-1">~${totalHours} hrs estimated</p>
             </div>
 
+            <button id="regen-project-btn" onclick="regenerateUnifiedProject()" ${checkedSkills.length === 0 ? 'disabled' : ''} class="text-xs px-3 py-1.5 whitespace-nowrap flex-shrink-0 ${changed ? 'btn-primary' : 'btn-ghost'}">
+              ${changed ? 'Regenerate Plan' : 'Regenerate'}
+            </button>
+          </div>
+
+          <!-- Skills this plan builds -->
+          <div>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-faint block mb-2">Skills you'll practice</span>
             <div class="flex flex-wrap items-center gap-2">
-              <div class="bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-800">
-                Takes you from <span class="font-bold">${baseFit}%</span> → <span class="font-bold text-emerald-700">${projectedFit}% fit</span> <span class="text-amber-700 ml-1">(~${totalHours} hrs)</span>
+              ${skillsHtml}
+              <div id="add-skill-wrap" class="relative">
+                <button type="button" onclick="toggleAddSkill()" aria-label="Add a skill" title="Add a skill" class="inline-flex items-center gap-1 border border-dashed border-accent/50 text-accent hover:bg-accent-soft rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>Add
+                </button>
+                <div id="add-skill-panel" class="menu-panel hidden absolute left-0 top-full mt-2 z-40 w-[min(300px,80vw)] rounded-xl border border-slate-200 p-1.5 max-h-64 overflow-y-auto">${addListHtml}</div>
               </div>
-              <button id="regen-project-btn" onclick="regenerateUnifiedProject()" ${checkedSkills.length === 0 ? 'disabled' : ''} class="text-xs font-semibold px-3 py-1.5 rounded-lg transition-all ${changed ? 'btn-teal-primary' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'} disabled:opacity-40 disabled:cursor-not-allowed">
-                ${changed ? 'Regenerate for Selected Skills' : 'Regenerate'}
-              </button>
+            </div>
+            <p class="text-xs text-mute leading-snug mt-2.5">Pre-selected as your fastest realistic route to a competitive fit. Remove any with × or add more with +.</p>
+          </div>
+
+          <!-- Payoff -->
+          <div>
+            <div class="flex items-baseline justify-between gap-2 mb-2">
+              <span class="text-xs text-mute font-medium">Projected role fit</span>
+              <span class="text-sm font-semibold text-mute">${baseFit}% <span class="text-faint font-normal">→</span> <span class="text-accent font-bold">${projectedFit}%</span></span>
+            </div>
+            <div class="fit-track">
+              <div class="h-full" style="width: ${Math.min(100, baseFit)}%; background:rgba(125,155,163,.7)"></div>
+              <div class="h-full bg-accent" style="width: ${Math.min(100 - Math.min(100, baseFit), gainPct)}%; box-shadow: 0 0 12px rgba(45,212,191,.75)"></div>
+              <div class="fit-tick" title="Competitive fit"></div>
+            </div>
+            <div class="relative h-4 mt-1">
+              <span class="absolute text-[10px] text-faint -translate-x-1/2" style="left:70%">Competitive</span>
             </div>
           </div>
 
-          ${changed ? '<p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">Skill selection changed—click <strong>Regenerate for Selected Skills</strong> to update the project plan below.</p>' : ''}
+          ${changed ? '<p class="text-xs text-mute bg-canvas rounded-lg px-3 py-2">Your skills changed. Click <strong class="text-ink">Regenerate Plan</strong> to update this project.</p>' : ''}
 
           ${p ? `
+            <div class="border-t border-line pt-5">
+              <h3 class="text-xl font-bold leading-snug tracking-tight">${p.title}</h3>
+              <p class="text-sm text-mute leading-relaxed mt-2">${p.pitch}</p>
+            </div>
+
             <div>
-              <h3 class="text-lg font-bold text-slate-900">${p.title}</h3>
-              <p class="text-xs text-slate-600 leading-relaxed mt-1.5">${p.pitch}</p>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-faint block mb-2.5">3 proof deliverables</span>
+              <ul class="space-y-2.5">${deliverablesHtml}</ul>
             </div>
 
-            <div class="bg-slate-50/80 rounded-xl p-4 border border-slate-200/80 space-y-3">
-              <div>
-                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">3 Proof Deliverables</span>
-                <ul class="space-y-1">${deliverablesHtml}</ul>
+            <div class="bg-canvas rounded-xl p-3.5 flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-faint block">Target resume bullet</span>
+                <p class="text-sm text-ink leading-snug mt-1">"${p.resume_bullet}"</p>
               </div>
-              <div class="bg-white rounded-lg p-3 border border-slate-200 flex items-start justify-between gap-3">
-                <div>
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-500 block">Target Resume Bullet</span>
-                  <p class="text-xs text-slate-700 italic font-mono mt-0.5">"${p.resume_bullet}"</p>
-                </div>
-                <button onclick="copyUnifiedBullet(this)" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 whitespace-nowrap pt-1">
-                  Copy
-                </button>
-              </div>
+              <button onclick="copyUnifiedBullet(this)" class="text-xs font-semibold text-accent hover:text-accent-dark whitespace-nowrap transition-colors">
+                Copy
+              </button>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2.5 pt-1">
-              <button onclick="copyStarterPrompt(this)" class="btn-teal-primary inline-flex items-center space-x-1.5 text-xs font-bold px-4 py-2.5 rounded-xl transition-all">
-                <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+            <div class="space-y-2">
+              <button onclick="copyStarterPrompt(this)" class="btn-primary w-full inline-flex items-center justify-center gap-1.5 text-sm px-4 py-2.5">
+                <i data-lucide="terminal" class="w-4 h-4"></i>
                 <span>Copy Starter Prompt (Cursor / ChatGPT)</span>
               </button>
-              <button onclick="copyProjectSpec(this)" class="inline-flex items-center space-x-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 px-3.5 py-2.5 rounded-xl transition-colors">
-                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <button onclick="copyProjectSpec(this)" class="btn-ghost w-full inline-flex items-center justify-center gap-1.5 text-sm px-3.5 py-2.5">
+                <i data-lucide="copy" class="w-4 h-4"></i>
                 <span>Copy Project Spec</span>
               </button>
             </div>
-          ` : '<p class="text-xs text-slate-400">Select at least 1 skill and click Regenerate to build a project plan.</p>'}
+          ` : '<p class="text-xs text-faint">Select at least 1 skill and click Regenerate to build a project plan.</p>'}
         </div>
       `;
       lucide.createIcons();
@@ -850,16 +994,16 @@ PACING INSTRUCTIONS:
       document.getElementById('upload-view').classList.add('hidden');
       document.getElementById('results-view').classList.remove('hidden');
 
-      // 1. Top Strip: Matched Skills + Inferred Themes
-      document.getElementById('matched-count-badge').innerText = `${globalProfile.matched_skills.length} matched`;
+      // 1. Profile strip
+      document.getElementById('matched-count-badge').innerText = globalProfile.matched_skills.length;
       const matchedBox = document.getElementById('matched-skills-pills');
       matchedBox.innerHTML = '';
       if (globalProfile.matched_skills.length === 0) {
-        matchedBox.innerHTML = '<span class="text-xs text-slate-400">No catalog skills detected yet.</span>';
+        matchedBox.innerHTML = '<span class="text-xs text-faint">No catalog skills detected yet.</span>';
       } else {
         globalProfile.matched_skills.forEach(s => {
           const pill = document.createElement('span');
-          pill.className = "text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-md";
+          pill.className = "text-xs font-medium bg-canvas text-ink px-2 py-1 rounded-md";
           pill.innerText = s.display_name;
           matchedBox.appendChild(pill);
         });
@@ -867,14 +1011,14 @@ PACING INSTRUCTIONS:
 
       const themesBox = document.getElementById('inferred-themes-pills');
       themesBox.innerHTML = '';
-      globalProfile.inferred_interests.forEach(theme => {
+      globalProfile.inferred_interests.forEach((theme, idx) => {
         const pill = document.createElement('span');
-        pill.className = "text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-md";
-        pill.innerText = theme;
+        pill.className = "text-xs text-mute";
+        pill.innerText = idx < globalProfile.inferred_interests.length - 1 ? `${theme} ·` : theme;
         themesBox.appendChild(pill);
       });
 
-      // 2. Active Role Header + Combined Badge + Quick Return Button
+      // 2. Active role header
       const currentRoleData = roleCache[activeCacheKey];
       const isCombined = currentRoleData.selected_roles.length > 1;
       document.getElementById('active-role-title').innerText = currentRoleData.selected_role_label;
@@ -891,110 +1035,49 @@ PACING INSTRUCTIONS:
       if (initialCombinedKey && activeCacheKey !== initialCombinedKey) {
         const btn = document.createElement('button');
         btn.onclick = () => viewMissingSkills(checkedTargetRoles);
-        btn.className = "text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-1.5 rounded-lg transition-colors";
+        btn.className = "btn-ghost text-xs px-3 py-1.5";
         btn.innerText = `← Back to Combined (${roleCache[initialCombinedKey].selected_role_label})`;
         returnWrap.appendChild(btn);
       }
 
-      // 3. Top 5 Compact Selectable Skill Gap Cards
-      const container = document.getElementById('recommendations-container');
-      container.innerHTML = '';
-
-      if (!currentRoleData || currentRoleData.skills.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No major missing skill gaps found for this selection!</div>`;
-      } else {
-        const checkedSet = new Set(currentRoleData.checked_skill_ids || []);
-        currentRoleData.skills.forEach((s, idx) => {
-          const isChecked = checkedSet.has(s.id);
-          const card = document.createElement('div');
-          card.id = `card-${s.id}`;
-          card.className = "bg-white rounded-2xl border border-slate-200 p-4 shadow-sm";
-
-          card.innerHTML = `
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="flex items-start space-x-3">
-                <input
-                  type="checkbox"
-                  ${isChecked ? 'checked' : ''}
-                  onchange="toggleSkillSelection('${s.id}', ${idx + 1})"
-                  title="Include in unified project"
-                  class="mt-1.5 w-4 h-4 rounded border-slate-300 cursor-pointer"
-                >
-                <div>
-                  <div class="flex flex-wrap items-center gap-2 mb-1">
-                    <span class="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">#${idx + 1} HIGHEST ROI GAP</span>
-                    <span class="text-[10px] font-medium text-slate-500 uppercase tracking-wide">${s.category}</span>
-                  </div>
-                  <h3 class="text-lg font-bold text-slate-900">${s.display_name}</h3>
-
-                  <div class="flex flex-wrap items-center gap-2 mt-2">
-                    <div class="bg-emerald-50 text-emerald-900 border border-emerald-200 px-2.5 py-1 rounded-lg flex items-center space-x-1">
-                      <i data-lucide="bar-chart-2" class="w-3.5 h-3.5 text-emerald-600"></i>
-                      <span class="text-xs font-bold">${s.appearance_pct}%</span>
-                      <span class="text-[11px] text-emerald-700">${isCombined ? 'avg. across roles' : 'of postings'}</span>
-                    </div>
-                    <div class="bg-amber-50 text-amber-900 border border-amber-200 px-2.5 py-1 rounded-lg flex items-center space-x-1">
-                      <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-600"></i>
-                      <span class="text-xs font-bold">~${s.effort_hours} hrs</span>
-                    </div>
-                    <div class="bg-indigo-50 text-indigo-800 border border-indigo-200 px-2.5 py-1 rounded-lg text-xs font-bold">
-                      +${s.fit_delta_pct}% fit
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="flex sm:flex-col items-center sm:items-end gap-2 pl-7 sm:pl-0">
-                <button onclick="dismissSkill('${s.id}', ${idx + 1})" class="text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap">
-                  I already know this
-                </button>
-                <a href="${s.youtube_url}" target="_blank" onclick="trackEvent('tutorial_clicked', { skillId: '${s.id}', metadata: { rank: ${idx + 1} } })" class="inline-flex items-center space-x-1 text-xs font-medium text-slate-500 hover:text-indigo-600">
-                  <i data-lucide="youtube" class="w-3.5 h-3.5 text-red-500"></i>
-                  <span>Tutorials →</span>
-                </a>
-              </div>
-            </div>
-          `;
-          container.appendChild(card);
-        });
-      }
-
+      // 3. Skill rows + project plan
+      renderSkillRows();
       renderUnifiedProject();
 
-      // 4. Right Sidebar: Closest Role Fits Ranking
+      // 4. Closest role fits (dropdown)
       const sidebar = document.getElementById('readiness-sidebar-list');
       sidebar.innerHTML = '';
 
       globalProfile.readiness_radar.forEach((r, idx) => {
         const isSingleActive = (!isCombined && currentRoleData.selected_roles[0] === r.slug);
-        const item = document.createElement('div');
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.onclick = () => { closeRoleFits(); viewMissingSkills(r.slug); };
         item.className = isSingleActive
-          ? "p-3.5 rounded-xl border-2 border-indigo-600 bg-indigo-50/40"
-          : "p-3.5 rounded-xl border border-slate-200 hover:border-slate-300 bg-white";
+          ? "w-full text-left p-3 rounded-xl border border-accent bg-accent-soft/60 transition-colors"
+          : "w-full text-left p-3 rounded-xl border border-line hover:border-faint/60 hover:bg-white/5 transition-colors";
 
         item.innerHTML = `
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <div class="flex items-center space-x-1.5">
-                <span class="text-[11px] font-bold text-slate-400">#${idx + 1}</span>
-                <span class="text-sm font-bold text-slate-900">${r.display_name}</span>
-              </div>
-              <div class="flex items-center space-x-2 mt-1.5 text-xs">
-                ${r.hours_to_competitive === 0
-                  ? '<span class="font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">Ready (70%+)</span>'
-                  : `<span class="font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md">~${r.hours_to_competitive}h to 70% fit</span>`
-                }
-                <span class="text-slate-300">·</span>
-                <span class="font-medium text-slate-600">${r.match_pct}% now</span>
-              </div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-6 text-center text-xl font-extrabold tabular-nums ${idx === 0 ? 'text-accent' : 'text-slate-400'}">${idx + 1}</span>
+              <span class="text-sm font-semibold truncate">${r.display_name}</span>
+              ${idx === 0 ? '<span class="text-[10px] font-semibold text-accent bg-accent-soft rounded-full px-2 py-0.5 whitespace-nowrap">Closest</span>' : ''}
             </div>
-            ${idx === 0 ? '<span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full whitespace-nowrap">Closest</span>' : ''}
+            <span class="text-[11px] font-semibold whitespace-nowrap ${isSingleActive ? 'text-accent' : 'text-mute'}">${isSingleActive ? 'Viewing gaps' : 'View missing skills →'}</span>
           </div>
-          <div class="mt-3">
-            ${isSingleActive
-              ? '<span class="text-[11px] font-semibold text-indigo-700 inline-flex items-center">Currently viewing gaps</span>'
-              : `<button onclick="viewMissingSkills('${r.slug}')" class="w-full text-xs font-semibold text-slate-700 hover:text-indigo-700 bg-slate-100 hover:bg-indigo-50 py-1.5 px-3 rounded-lg transition-colors">View missing skills →</button>`
-            }
+
+          <div class="mt-2.5 pl-[34px]">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="text-mute">${r.match_pct}% now</span>
+              <span class="font-semibold ${r.hours_to_competitive === 0 ? 'text-accent' : 'text-ink'}">
+                ${r.hours_to_competitive === 0 ? 'Competitive' : `~${r.hours_to_competitive}h to competitive`}
+              </span>
+            </div>
+            <div class="fit-track">
+              <div class="h-full rounded-full ${isSingleActive ? 'bg-accent' : ''}" style="width: ${Math.min(100, r.match_pct)}%; ${isSingleActive ? '' : 'background:#7d9ba3'}"></div>
+              <div class="fit-tick" title="Competitive fit"></div>
+            </div>
           </div>
         `;
         sidebar.appendChild(item);
@@ -1007,10 +1090,15 @@ PACING INSTRUCTIONS:
       const currentData = roleCache[activeCacheKey];
       if (!currentData) return;
 
-      const idx = currentData.skills.findIndex(s => s.id === skillId);
-      if (idx === -1) return;
+      let idx = currentData.skills.findIndex(s => s.id === skillId);
+      let inBackup = false;
+      if (idx === -1) {
+        idx = (currentData.backup_skills || []).findIndex(s => s.id === skillId);
+        inBackup = true;
+        if (idx === -1) return;
+      }
 
-      const dismissedSkill = currentData.skills[idx];
+      const dismissedSkill = inBackup ? currentData.backup_skills[idx] : currentData.skills[idx];
       const wasUsedInProject =
         (currentData.project_skill_ids || []).includes(skillId) ||
         (currentData.checked_skill_ids || []).includes(skillId);
@@ -1025,12 +1113,16 @@ PACING INSTRUCTIONS:
       }
 
       // 2. Remove from current position and append next backup to the bottom (#5)
-      currentData.skills.splice(idx, 1);
       currentData.checked_skill_ids = currentData.checked_skill_ids.filter(id => id !== skillId);
 
-      if (currentData.backup_skills && currentData.backup_skills.length > 0) {
-        const nextSkill = currentData.backup_skills.shift();
-        currentData.skills.push(nextSkill);
+      if (inBackup) {
+        currentData.backup_skills.splice(idx, 1);
+      } else {
+        currentData.skills.splice(idx, 1);
+        if (currentData.backup_skills && currentData.backup_skills.length > 0) {
+          const nextSkill = currentData.backup_skills.shift();
+          currentData.skills.push(nextSkill);
+        }
       }
 
       // Mark other cached roles stale so switching re-fetches without this skill
@@ -1065,13 +1157,12 @@ PACING INSTRUCTIONS:
           if (wasUsedInProject && currentData.skills.length > 0) {
             currentData.checked_skill_ids = selectSkillsToTarget(
               currentData.skills,
-              currentData.current_fit_pct,
-              70.0
+              currentData.current_fit_pct
             );
             renderDashboard();
             const projBox = document.getElementById('unified-project-container');
             if (projBox) {
-              projBox.innerHTML = `<div class="bg-white rounded-2xl border-2 border-indigo-200/80 p-6 text-center text-xs text-slate-400">Re-evaluating your 70% path &amp; rebuilding project without ${dismissedSkill.display_name}...</div>`;
+              projBox.innerHTML = `<div class="card p-6 text-center text-xs text-faint">Re-evaluating your path &amp; rebuilding project without ${dismissedSkill.display_name}...</div>`;
             }
             await regenerateUnifiedProject(true);
             return;
@@ -1104,6 +1195,7 @@ PACING INSTRUCTIONS:
     }
 
     function resetApp() {
+      closeRoleFits();
       selectedFile = null;
       globalProfile = null;
       roleCache = {};
@@ -1122,6 +1214,64 @@ PACING INSTRUCTIONS:
       document.querySelectorAll('.pos-checkbox').forEach(cb => { cb.checked = false; });
       lucide.createIcons();
     }
+
+    function toggleMoreSkills() {
+      const d = roleCache[activeCacheKey];
+      if (!d) return;
+      d.expanded = !d.expanded;
+      renderSkillRows();
+    }
+
+    function planRank(skillId) {
+      const d = roleCache[activeCacheKey];
+      return d ? getSkillPool(d).findIndex(s => s.id === skillId) + 1 : 0;
+    }
+
+    function removePlanSkill(skillId) {
+      const d = roleCache[activeCacheKey];
+      if (!d || !(d.checked_skill_ids || []).includes(skillId)) return;
+      toggleSkillSelection(skillId, planRank(skillId));
+    }
+
+    function addPlanSkill(skillId) {
+      const d = roleCache[activeCacheKey];
+      if (!d || (d.checked_skill_ids || []).includes(skillId)) return;
+      toggleSkillSelection(skillId, planRank(skillId));
+    }
+
+    function toggleAddSkill() {
+      const panel = document.getElementById('add-skill-panel');
+      if (panel) panel.classList.toggle('hidden');
+    }
+
+    function closeAddSkill() {
+      const panel = document.getElementById('add-skill-panel');
+      if (panel) panel.classList.add('hidden');
+    }
+
+    function toggleRoleFits() {
+      const wrap = document.getElementById('role-fits');
+      const open = wrap.dataset.open !== 'true';
+      wrap.dataset.open = String(open);
+      document.getElementById('role-fits-panel').classList.toggle('hidden', !open);
+      document.getElementById('role-fits-btn').setAttribute('aria-expanded', String(open));
+    }
+
+    function closeRoleFits() {
+      const wrap = document.getElementById('role-fits');
+      if (!wrap) return;
+      wrap.dataset.open = 'false';
+      document.getElementById('role-fits-panel').classList.add('hidden');
+      document.getElementById('role-fits-btn').setAttribute('aria-expanded', 'false');
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#role-fits')) closeRoleFits();
+      if (!e.target.closest('#add-skill-wrap')) closeAddSkill();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { closeRoleFits(); closeAddSkill(); }
+    });
 
     window.onload = () => {
       loadPositions();

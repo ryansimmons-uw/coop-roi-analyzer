@@ -11,7 +11,13 @@ from pydantic import BaseModel
 from src.database import init_db, log_run, save_feedback, log_event, get_connection
 from src.project_gen import generate_unified_project, build_youtube_search_url
 from src.resume_parser import analyze_resume_with_llm
-from src.roi_engine import get_available_positions, rank_skills_for_role, calculate_role_readiness, TARGET_COMPETITIVE_PCT
+from src.roi_engine import (
+    get_available_positions,
+    rank_skills_for_role,
+    calculate_role_readiness,
+    MIN_COMPETITIVE_PCT,
+    TARGET_COMPETITIVE_PCT,
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -53,28 +59,6 @@ class DismissSkillRequest(BaseModel):
     matched_skill_ids: list[str] = []
     dismissed_skill_id: str
     rank: int | None = None
-
-def _get_gaps_and_backups(
-    selected_roles: list[str],
-    matched_skill_ids: list[str],
-    role_label: str,
-) -> tuple[list[dict], list[dict]]:
-    """Keep Top 5 at >=10% appearance when available, and fill backups down to >=5%."""
-    primary_gaps = compute_combined_gaps(selected_roles, matched_skill_ids, min_appearance=0.10)
-    all_gaps = compute_combined_gaps(selected_roles, matched_skill_ids, min_appearance=0.05)
-
-    top_5_raw = primary_gaps[:5] if len(primary_gaps) >= 5 else all_gaps[:5]
-    top_5_ids = {s["id"] for s in top_5_raw}
-
-    backup_raw = [s for s in primary_gaps[5:] if s["id"] not in top_5_ids]
-    if len(backup_raw) < 5:
-        seen = top_5_ids | {s["id"] for s in backup_raw}
-        backup_raw.extend([s for s in all_gaps if s["id"] not in seen])
-
-    return (
-        _attach_youtube_urls(top_5_raw, role_label),
-        _attach_youtube_urls(backup_raw[:10], role_label),
-    )
 
 
 class EventRequest(BaseModel):
@@ -182,19 +166,23 @@ def _attach_youtube_urls(skills: list[dict], role_label: str) -> list[dict]:
         for s in skills
     ]
 
+
 def _select_skills_to_target(
     skills: list[dict],
     current_fit_pct: float,
     target_pct: float = TARGET_COMPETITIVE_PCT,
+    min_pct: float = MIN_COMPETITIVE_PCT,
+    max_skills: int = 3,
 ) -> list[dict]:
     """
-    Pick the subset of displayed skills needed to reach `target_pct` weighted fit
-    in the least total hours (ordered by fit_delta_pct / effort_hours).
+    Pick up to `max_skills` from the displayed skills representing the fastest path
+    to the 65%-70% competitive band (ordered by fit_delta_pct / effort_hours),
+    stopping once >= 65% if the next skill would overshoot 70%.
     """
     if not skills:
         return []
 
-    if current_fit_pct >= target_pct:
+    if current_fit_pct >= min_pct:
         return skills[:2]
 
     by_efficiency = sorted(
@@ -205,13 +193,40 @@ def _select_skills_to_target(
 
     chosen_ids = set()
     running_fit = current_fit_pct
-    for s in by_efficiency:
+    for s in by_efficiency[:max_skills]:
+        delta = s.get("fit_delta_pct", 0.0)
         if running_fit >= target_pct:
             break
+        if running_fit >= min_pct and (running_fit + delta) > target_pct:
+            break
         chosen_ids.add(s["id"])
-        running_fit += s.get("fit_delta_pct", 0.0)
+        running_fit += delta
 
     return [s for s in skills if s["id"] in chosen_ids]
+
+
+def _get_gaps_and_backups(
+    selected_roles: list[str],
+    matched_skill_ids: list[str],
+    role_label: str,
+) -> tuple[list[dict], list[dict]]:
+    """Keep Top 5 at >=10% appearance when available, and fill backups down to >=5%."""
+    primary_gaps = compute_combined_gaps(selected_roles, matched_skill_ids, min_appearance=0.10)
+    all_gaps = compute_combined_gaps(selected_roles, matched_skill_ids, min_appearance=0.05)
+
+    top_5_raw = primary_gaps[:5] if len(primary_gaps) >= 5 else all_gaps[:5]
+    top_5_ids = {s["id"] for s in top_5_raw}
+
+    backup_raw = [s for s in primary_gaps[5:] if s["id"] not in top_5_ids]
+    if len(backup_raw) < 5:
+        seen = top_5_ids | {s["id"] for s in backup_raw}
+        backup_raw.extend([s for s in all_gaps if s["id"] not in seen])
+
+    return (
+        _attach_youtube_urls(top_5_raw, role_label),
+        _attach_youtube_urls(backup_raw[:10], role_label),
+    )
+
 
 @app.get("/health")
 def health_check():
@@ -233,7 +248,7 @@ def analyze_resume(
     file: UploadFile = File(...),
     target_roles: str | None = Form(None),  # Comma-separated slugs; auto-picks best fit if empty
 ):
-    """Analyzes resume, ranks roles by weighted fit %, returns top 5 gaps + 1 unified project."""
+    """Analyzes resume, ranks roles by fastest path to 65-70%, returns top 5 gaps + 1 unified project."""
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Please upload a valid .pdf file.")
 
@@ -380,16 +395,17 @@ def regenerate_unified_project(payload: UnifiedProjectRequest):
             matched_skill_ids=payload.matched_skill_ids,
         )
         total_hours = sum(int(s.get("effort_hours") or 0) for s in payload.skills)
-        log_event(
-            event_name="project_regenerated",
-            run_id=payload.run_id,
-            role_slug=payload.role_slug,
-            metadata={
-                "selected_skill_ids": [s["id"] for s in payload.skills],
-                "total_hours": total_hours,
-                "projected_fit_pct": payload.projected_fit_pct,
-            },
-        )
+        if not payload.auto_triggered:
+            log_event(
+                event_name="project_regenerated",
+                run_id=payload.run_id,
+                role_slug=payload.role_slug,
+                metadata={
+                    "selected_skill_ids": [s["id"] for s in payload.skills],
+                    "total_hours": total_hours,
+                    "projected_fit_pct": payload.projected_fit_pct,
+                },
+            )
         return {
             "unified_project": project,
             "project_skill_ids": [s["id"] for s in payload.skills],
