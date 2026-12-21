@@ -434,30 +434,12 @@
         <!-- LEFT: selected role + ranked skills -->
         <div class="space-y-4 min-w-0">
 
-          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-accent">Selected role</span>
-                <span id="combined-badge" class="hidden text-[10px] font-semibold bg-accent-soft text-accent px-2 py-0.5 rounded-full">Combined optimization</span>
-              </div>
-              <h2 id="active-role-title" class="text-3xl font-bold tracking-tight mt-0.5"></h2>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-accent">Selected role</span>
+              <span id="combined-badge" class="hidden text-[10px] font-semibold bg-accent-soft text-accent px-2 py-0.5 rounded-full">Combined optimization</span>
             </div>
-
-            <!-- Feedback -->
-            <div class="flex flex-col sm:items-end gap-2 flex-shrink-0">
-              <h4 class="text-xs font-medium text-mute sm:text-right sm:max-w-[230px]">Were these skill gap rankings accurate and useful?</h4>
-              <div id="feedback-buttons" class="flex gap-2">
-                <button onclick="sendFeedback(1)" class="btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs">
-                  <i data-lucide="thumbs-up" class="w-3.5 h-3.5"></i>
-                  <span>Yes, spot on</span>
-                </button>
-                <button onclick="sendFeedback(-1)" class="btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs">
-                  <i data-lucide="thumbs-down" class="w-3.5 h-3.5"></i>
-                  <span>Needs work</span>
-                </button>
-              </div>
-              <p id="feedback-msg" class="hidden text-xs text-accent font-medium">Thank you for your feedback!</p>
-            </div>
+            <h2 id="active-role-title" class="text-3xl font-bold tracking-tight mt-0.5"></h2>
           </div>
 
           <!-- Closest roles dropdown -->
@@ -502,6 +484,24 @@
 
 
           <div id="recommendations-container" class="card divide-y divide-line overflow-hidden"></div>
+
+          <!-- Feedback -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1 pt-1">
+            <h4 class="text-xs font-medium text-mute">Were these skill gap rankings accurate and useful?</h4>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <div id="feedback-buttons" class="flex gap-2">
+                <button onclick="sendFeedback(1)" class="btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs">
+                  <i data-lucide="thumbs-up" class="w-3.5 h-3.5"></i>
+                  <span>Yes, spot on</span>
+                </button>
+                <button onclick="sendFeedback(-1)" class="btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs">
+                  <i data-lucide="thumbs-down" class="w-3.5 h-3.5"></i>
+                  <span>Needs work</span>
+                </button>
+              </div>
+              <p id="feedback-msg" class="hidden text-xs text-accent font-medium">Thank you for your feedback!</p>
+            </div>
+          </div>
 
         </div>
 
