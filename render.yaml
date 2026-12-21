@@ -9,7 +9,9 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.0
-      - key: GEMINI_API_KEY
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: SERPER_API_KEY
         sync: false
       - key: DATABASE_URL
         sync: false
