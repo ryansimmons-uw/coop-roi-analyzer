@@ -65,7 +65,7 @@
     .ambient .a3 { width: 360px; height: 360px; left: 38%; top: -120px;
       background: radial-gradient(circle, rgba(45,212,191,.16), rgba(45,212,191,0) 70%); filter: blur(20px); }
 
-    /* ---------- Solid surfaces (analytics page) ---------- */
+    /* ---------- Solid & glass surfaces (results page) ---------- */
     body .bg-white, .card {
       background: linear-gradient(180deg, #121f25 0%, #0e191d 100%);
       box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 1px 2px rgba(0,0,0,.35), 0 12px 28px -16px rgba(0,0,0,.65);
@@ -82,47 +82,53 @@
       background: rgba(10, 20, 24, 0.55);
       border: 1px solid rgba(255, 255, 255, 0.06);
     }
-    body header.app-header {
+    body header.app-header,
+    body header.bg-white {
       background: transparent;
       border: none;
       box-shadow: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
     }
 
-    /* ---------- Upload page: splat-integrated frosted teal controls ---------- */
+    /* ---------- Upload page: transparent controls with high-contrast text ---------- */
     #dropzone {
-      background: rgba(15, 48, 52, 0.34);
-      border-color: rgba(94, 234, 212, 0.28);
-      -webkit-backdrop-filter: blur(10px);
-      backdrop-filter: blur(10px);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+      background: transparent;
+      border-color: rgba(94, 234, 212, 0.45);
+      box-shadow: none;
     }
     #dropzone:hover, #dropzone.dz-active {
       border-color: #2dd4bf;
-      background: rgba(20, 62, 66, 0.48);
+      background: rgba(45, 212, 191, 0.08);
     }
+    #dropzone #file-label { color: #f3f8f9; }
+    #dropzone .text-slate-400 { color: #d0dde0; }
+
     .role-chip {
-      background: rgba(15, 48, 52, 0.34);
-      border-color: rgba(94, 234, 212, 0.22);
-      -webkit-backdrop-filter: blur(10px);
-      backdrop-filter: blur(10px);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.07);
+      background: transparent;
+      border-color: rgba(94, 234, 212, 0.38);
+      box-shadow: none;
     }
     .role-chip:hover {
-      border-color: rgba(45, 212, 191, 0.45);
-      background: rgba(20, 60, 64, 0.46);
+      border-color: #2dd4bf;
+      background: rgba(45, 212, 191, 0.08);
     }
+    #role-search-input { color: #f3f8f9; }
+    #role-search-input::placeholder { color: #d0dde0; opacity: 1; }
+    #upload-view .z-10 .text-slate-500 { color: #e6eef0; }
+    #upload-view .z-10 .text-slate-400 { color: #d0dde0; }
     #role-dropdown-panel .role-chip {
-      background: rgba(12, 31, 36, 0.85);
-      border-color: rgba(53, 80, 90, 0.65);
+      background: #070d10;
+      border-color: rgba(53, 80, 90, 0.7);
     }
     #role-dropdown-panel .role-chip:hover {
       border-color: rgba(45, 212, 191, 0.5);
-      background: rgba(15, 42, 47, 0.95);
+      background: #0b181d;
     }
     .role-chip:has(input:checked) {
       border-color: #2dd4bf;
-      background: rgba(15, 47, 49, 0.92);
-      box-shadow: inset 0 1px 0 rgba(45,212,191,.12), 0 0 0 1px rgba(45,212,191,.15);
+      background: #0f2f31;
+      box-shadow: 0 0 0 1px rgba(45,212,191,.15);
     }
     .role-chip:has(input:checked) .check-box {
       background: #2dd4bf;
@@ -137,31 +143,38 @@
       color: #f3f8f9;
     }
 
-    .splat { position: absolute; z-index: 0; pointer-events: none; max-width: none; width: min(178%, 880px);
-      left: 50%; top: 50%; transform: translate(-50%, -50%) scaleX(1.16) scaleY(0.94); animation: splatDrift 28s ease-in-out infinite alternate; }
+    /* ---------- Splat: large & wide enough to wrap around the card + geese ---------- */
+    .splat { position: absolute; z-index: 0; pointer-events: none; max-width: none; width: min(205%, 1020px);
+      left: 50%; top: 50%; transform: translate(-50%, -50%) scaleX(1.15) scaleY(0.88); animation: splatDrift 28s ease-in-out infinite alternate; }
     @keyframes splatDrift {
-      from { transform: translate(-50%, -50%) rotate(-1.2deg) scaleX(1.16) scaleY(0.94); }
-      to   { transform: translate(-50%, -50%) rotate(1.4deg) scaleX(1.18) scaleY(0.96); }
+      from { transform: translate(-50%, -50%) rotate(-1.2deg) scaleX(1.15) scaleY(0.88); }
+      to   { transform: translate(-50%, -50%) rotate(1.4deg) scaleX(1.17) scaleY(0.90); }
     }
-    @media (max-width: 1023px) { .splat { width: 230%; } }
+    @media (max-width: 1023px) { .splat { width: 245%; } }
     @media (prefers-reduced-motion: reduce) { .splat { animation: none; } }
 
     body .step-circle.bg-white { background: #0a1316; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
-    /* ---------- Geese flying behind the upload card (overlapping the splat) ---------- */
+    /* ---------- Geese flying behind the upload card (overlapping the splat, clearly visible) ---------- */
     .goose { position: absolute; z-index: 1; pointer-events: none; height: auto; filter: drop-shadow(0 18px 30px rgba(0,0,0,.45)); }
-    .goose-1 { width: 178px; top: -44px; right: -18px; transform: rotate(-6deg); }
-    .goose-2 { width: 158px; bottom: 26px; left: -60px; transform: rotate(4deg); }
-    .goose-3 { width: 132px; bottom: -26px; right: 26px; transform: rotate(-3deg); }
+    .goose-1 { width: 220px; top: -78px; right: -42px; transform: rotate(-6deg); }
+    .goose-2 { width: 185px; bottom: 110px; left: -164px; transform: rotate(4deg); }
+    .goose-3 { width: 155px; bottom: -52px; right: 24px; transform: rotate(-3deg); }
+    @media (max-width: 1320px) {
+      .goose-1 { width: 200px; top: -72px; right: -16px; }
+    }
+    @media (max-width: 1023px) {
+      .goose-1 { width: 175px; top: -64px; right: -6px; }
+      .goose-2 { width: 155px; bottom: 96px; left: -56px; }
+      .goose-3 { width: 135px; bottom: -44px; right: 16px; }
+    }
 
     /* ---------- Primary buttons ---------- */
     body #analyze-btn:disabled {
-      background: rgba(15, 48, 52, 0.34);
-      border: 1px solid rgba(94, 234, 212, 0.20);
-      color: #9db5bb;
-      -webkit-backdrop-filter: blur(10px);
-      backdrop-filter: blur(10px);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.07);
+      background: #070d10;
+      border: 1px solid rgba(53, 80, 90, 0.75);
+      color: #7d9ba3;
+      box-shadow: none;
     }
     body #analyze-btn:not(:disabled),
     body .btn-teal-primary:not(:disabled),
@@ -232,7 +245,7 @@
   <main class="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6 flex flex-col">
 
     <!-- UPLOAD VIEW -->
-    <div id="upload-view" class="flex-1 flex items-center lg:overflow-y-clip">
+    <div id="upload-view" class="flex-1 flex items-center">
       <div class="w-full grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center py-2">
 
         <div class="text-left">
@@ -452,7 +465,7 @@
             <div id="role-fits" class="relative" data-open="false">
               <button id="role-fits-btn" type="button" onclick="toggleRoleFits()" aria-haspopup="true" aria-expanded="false" class="btn-ghost inline-flex items-center gap-2 text-sm px-4 py-2.5 border border-slate-200">
                 <i data-lucide="target" class="w-4 h-4 text-accent"></i>
-                <span>See the positions you're closest to (skill gap)</span>
+                <span>See the positions you're closest to (techincal skills)</span>
                 <i data-lucide="chevron-down" class="chev w-4 h-4 text-faint transition-transform"></i>
               </button>
               <div id="role-fits-panel" class="menu-panel hidden absolute left-0 top-full mt-2 z-40 w-[min(440px,92vw)] rounded-2xl border border-slate-200 p-3">
@@ -1556,7 +1569,6 @@ PACING INSTRUCTIONS:
       const panel = document.getElementById('role-dropdown-panel');
       const btn = document.getElementById('role-dropdown-btn');
       const list = document.getElementById('position-checkboxes');
-      const uploadView = document.getElementById('upload-view');
 
       const rect = wrap.getBoundingClientRect();
       const spaceAbove = rect.top - 76;
@@ -1569,7 +1581,6 @@ PACING INSTRUCTIONS:
       panel.classList.toggle('top-full', !openUp);
       panel.classList.toggle('mt-2', !openUp);
       list.style.maxHeight = `${availableH - 56}px`;
-      if (uploadView) uploadView.classList.remove('lg:overflow-y-clip');
 
       wrap.dataset.open = 'true';
       panel.classList.remove('hidden');
@@ -1596,8 +1607,6 @@ PACING INSTRUCTIONS:
       document.getElementById('role-dropdown-chev').style.transform = '';
       const searchInput = document.getElementById('role-search-input');
       if (searchInput) { searchInput.value = ''; filterRoleOptions(''); }
-      const uploadView = document.getElementById('upload-view');
-      if (uploadView) uploadView.classList.add('lg:overflow-y-clip');
     }
 
     function clearRoleSelections() {
