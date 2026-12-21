@@ -1,6 +1,7 @@
 import hashlib
 import html
 import json
+import os
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from html.parser import HTMLParser
@@ -46,27 +47,79 @@ GITHUB_INTERN_READMES = [
     "https://raw.githubusercontent.com/vanshb03/Summer2026-Internships/dev/README.md",
 ]
 
-# Must match intern/co-op as a whole word (won't falsely match "internal")
-INTERN_REGEX = re.compile(r"\b(intern|internship|co-?op)\b", re.IGNORECASE)
+# Targeted Serper.dev queries to discover non-SWE / Waterloo-relevant company boards
+SERPER_QUERIES = [
+    # Canadian / Waterloo co-op hubs
+    'site:boards.greenhouse.io ("co-op" OR "intern") ("waterloo" OR "toronto" OR "ontario" OR "canada")',
+    'site:jobs.lever.co ("co-op" OR "intern") ("toronto" OR "waterloo" OR "canada")',
+    'site:jobs.ashbyhq.com ("co-op" OR "intern") ("toronto" OR "waterloo" OR "canada")',
+    'site:jobs.smartrecruiters.com ("co-op" OR "intern") ("toronto" OR "waterloo" OR "canada")',
+    # MGTE roles
+    'site:boards.greenhouse.io ("intern" OR "co-op") ("business analyst" OR "business systems analyst" OR "systems analyst")',
+    'site:boards.greenhouse.io ("intern" OR "co-op") ("supply chain" OR "logistics" OR "operations analyst" OR "manufacturing")',
+    'site:boards.greenhouse.io ("intern" OR "co-op") ("project coordinator" OR "implementation" OR "solutions engineer" OR "consultant")',
+    'site:jobs.lever.co ("intern" OR "co-op") ("business analyst" OR "supply chain" OR "operations" OR "solutions engineer")',
+    'site:jobs.ashbyhq.com ("intern" OR "co-op") ("operations" OR "business analyst" OR "solutions engineer" OR "implementation")',
+    'site:jobs.smartrecruiters.com ("intern" OR "co-op") ("supply chain" OR "business analyst" OR "operations" OR "project")',
+    # 1st/2nd-year Eng & CS stepping stones
+    'site:boards.greenhouse.io ("intern" OR "co-op") ("qa" OR "test engineer" OR "it support" OR "technical writer")',
+    'site:boards.greenhouse.io ("intern" OR "co-op") ("mechanical" OR "hardware" OR "embedded" OR "controls" OR "validation")',
+    'site:jobs.lever.co ("intern" OR "co-op") ("qa" OR "hardware" OR "mechanical" OR "embedded" OR "it support")',
+    # Waterloo Math roles (Actuarial, Risk, Quant, Financial, Audit/Tax)
+    'site:boards.greenhouse.io ("intern" OR "co-op") ("actuarial" OR "risk analyst" OR "financial analyst" OR "quantitative")',
+    'site:jobs.smartrecruiters.com ("intern" OR "co-op") ("actuarial" OR "risk" OR "financial analyst" OR "audit" OR "qa")',
+]
 
-# Keep only relevant tech/product/data/engineering tracks
+# Must match intern/co-op as a whole word (won't falsely match "internal")
+INTERN_REGEX = re.compile(
+    r"\b(intern|interns|internship|internships|co[\s-]?op|summer\s+analyst|summer\s+student)\b",
+    re.IGNORECASE,
+)
+
+# Keep relevant tech/product/data/engineering + Waterloo MGTE/Math/1st-2nd year tracks
 INCLUDE_REGEX = re.compile(
-    r"\b(software|engineer|engineering|developer|swe|backend|frontend|full[- ]?stack|"
+    r"\b("
+    r"software|engineer|engineering|developer|swe|backend|frontend|full[- ]?stack|"
     r"product\s+manag|product\s+op|apm|product\s+strateg|data|analytics|analyst|"
     r"machine\s+learning|ml|ai|artificial\s+intelligence|security|cloud|devops|"
     r"infrastructure|mobile|ios|android|qa|automation|embedded|firmware|systems|"
-    r"robotics|quant|research\s+intern|ux|ui)\b",
+    r"robotics|quant|quantitative|research\s+intern|ux|ui|"
+    # MGTE & Waterloo Engineering
+    r"business\s+(?:systems\s+)?analyst|systems\s+analyst|supply\s+chain|logistics|"
+    r"procurement|operations|bizops|project\s+coordinator|program\s+coordinator|"
+    r"process\s+improvement|manufacturing|solutions\s+engineer|implementation|"
+    r"consultant|consulting|test\s+engineer|sdet|quality\s+assurance|"
+    r"it\s+support|technical\s+support|system\s+admin|sysadmin|network|"
+    r"web\s+develop|hardware|mechanical|cad|controls|validation|civil|chemical|"
+    # Waterloo Math & CS
+    r"technical\s+writer|actuarial|risk|statistic|biostatistic|"
+    r"financial|capital\s+markets|investment|operations\s+research|"
+    r"accounting|audit|tax"
+    r")\b",
     re.IGNORECASE,
 )
 
 # Exclude MBA-only, PhD-only, or unrelated corporate roles
 EXCLUDE_REGEX = re.compile(
     r"\b(mba|phd|postdoc|medical|nurse|nursing|clinical|legal|counsel|attorney|"
-    r"tax|audit|accounting|finance|payroll|recruiter|recruiting|human\s+resources|"
-    r"hr|facilities|public\s+relations|communications|sales|account\s+executive|"
-    r"marketing|supply\s+chain|mechanical|civil|chemical|manufacturing)\b",
+    r"payroll|recruiter|recruiting|human\s+resources|"
+    r"hr|facilities|public\s+relations|communications|sales(?!\s+engineer)|account\s+executive|"
+    r"marketing)\b",
     re.IGNORECASE,
 )
+
+
+def _load_serper_api_key() -> str:
+    key = os.getenv("SERPER_API_KEY", "").strip()
+    if key:
+        return key
+    env_path = BASE_DIR / ".env"
+    if env_path.exists():
+        for line in env_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line.startswith("SERPER_API_KEY="):
+                return line.split("=", 1)[1].strip().strip('"').strip("'")
+    return ""
 
 
 class _HTMLStripper(HTMLParser):
@@ -97,7 +150,7 @@ def clean_html(raw_html: str) -> str:
 
 
 def is_relevant_intern_title(title: str) -> bool:
-    """Return True if the job title is an undergrad-relevant Tech/PM/Data intern role."""
+    """Return True if the job title is an undergrad-relevant intern/co-op role."""
     if not INTERN_REGEX.search(title):
         return False
     if EXCLUDE_REGEX.search(title):
@@ -127,6 +180,47 @@ def discover_boards_from_github() -> tuple[set[str], set[str], set[str]]:
             continue
 
     return gh, lv, ab
+
+
+def discover_boards_from_serper() -> tuple[set[str], set[str], set[str], set[str]]:
+    """Use Serper.dev search queries to discover ATS company slugs for Waterloo roles."""
+    gh, lv, ab, sr = set(), set(), set(), set()
+    api_key = _load_serper_api_key()
+    if not api_key:
+        print("   (SERPER_API_KEY not set — skipping Serper discovery)")
+        return gh, lv, ab, sr
+
+    headers = {"X-API-KEY": api_key, "Content-Type": "application/json"}
+    for query in SERPER_QUERIES:
+        try:
+            res = requests.post(
+                "https://google.serper.dev/search",
+                headers=headers,
+                json={"q": query, "num": 50},
+                timeout=TIMEOUT,
+            )
+            if res.status_code == 400:
+                res = requests.post(
+                    "https://google.serper.dev/search",
+                    headers=headers,
+                    json={"q": query, "num": 10},
+                    timeout=TIMEOUT,
+                )
+            if res.status_code != 200:
+                print(f"   Serper error {res.status_code}: {res.text[:200]}")
+                continue
+            for item in res.json().get("organic", []):
+                link = item.get("link", "")
+                gh.update(re.findall(r"(?:boards|job-boards)\.greenhouse\.io/([a-zA-Z0-9_-]+)", link))
+                lv.update(re.findall(r"jobs\.lever\.co/([a-zA-Z0-9_-]+)", link))
+                ab.update(re.findall(r"jobs\.ashbyhq\.com/([a-zA-Z0-9_-]+)", link))
+                sr.update(re.findall(r"jobs\.smartrecruiters\.com/([a-zA-Z0-9_-]+)", link))
+        except Exception as e:
+            print(f"   Serper exception: {e}")
+            continue
+
+    print(f"   Serper discovered: {len(gh)} GH, {len(lv)} LV, {len(ab)} AB, {len(sr)} SR")
+    return gh, lv, ab, sr
 
 
 def fetch_greenhouse(slug: str) -> list[dict]:
@@ -217,17 +311,56 @@ def fetch_ashby(slug: str) -> list[dict]:
     return results
 
 
-def main():
-    print("1. Discovering company boards from public internship repos...")
-    gh_disc, lv_disc, ab_disc = discover_boards_from_github()
+def fetch_smartrecruiters(slug: str) -> list[dict]:
+    list_url = f"https://api.smartrecruiters.com/v1/companies/{slug}/postings?limit=100"
+    results = []
+    try:
+        res = requests.get(list_url, timeout=TIMEOUT)
+        if res.status_code != 200:
+            return []
+        jobs = res.json().get("content", [])
+        for job in jobs:
+            title = job.get("name", "")
+            if not is_relevant_intern_title(title):
+                continue
+            job_id = job.get("id")
+            d_res = requests.get(
+                f"https://api.smartrecruiters.com/v1/companies/{slug}/postings/{job_id}",
+                timeout=TIMEOUT,
+            )
+            if d_res.status_code != 200:
+                continue
+            sections = d_res.json().get("jobAd", {}).get("sections", {})
+            parts = [clean_html(sec.get("text", "")) for sec in sections.values() if isinstance(sec, dict)]
+            text = "\n".join(p for p in parts if p)
+            if len(text) < 150:
+                continue
+            company = job.get("company", {}).get("name") or slug
+            results.append({
+                "id": f"sr_{slug.lower()}_{job_id}",
+                "company": company,
+                "title": title,
+                "text": text,
+            })
+    except Exception:
+        pass
+    return results
 
-    gh_slugs = sorted({s.lower() for s in SEED_GREENHOUSE} | {s.lower() for s in gh_disc})
-    lv_slugs = sorted({s.lower() for s in SEED_LEVER} | {s.lower() for s in lv_disc})
-    ab_slugs = sorted({s.lower() for s in SEED_ASHBY} | {s.lower() for s in ab_disc})
+
+def main():
+    print("1. Discovering company boards from GitHub + Serper.dev...")
+    gh_disc, lv_disc, ab_disc = discover_boards_from_github()
+    gh_srp, lv_srp, ab_srp, sr_srp = discover_boards_from_serper()
+
+    gh_slugs = sorted({s.lower() for s in SEED_GREENHOUSE} | {s.lower() for s in gh_disc} | {s.lower() for s in gh_srp})
+    lv_slugs = sorted({s.lower() for s in SEED_LEVER} | {s.lower() for s in lv_disc} | {s.lower() for s in lv_srp})
+    ab_slugs = sorted({s.lower() for s in SEED_ASHBY} | {s.lower() for s in ab_disc} | {s.lower() for s in ab_srp})
+    # Preserve original casing for SmartRecruiters slugs while deduplicating case-insensitively
+    sr_slugs = list({s.lower(): s for s in sr_srp}.values())
 
     print(
         f"2. Querying {len(gh_slugs)} Greenhouse + {len(lv_slugs)} Lever + "
-        f"{len(ab_slugs)} Ashby boards in parallel..."
+        f"{len(ab_slugs)} Ashby + {len(sr_slugs)} SmartRecruiters boards in parallel..."
     )
 
     fetched = []
@@ -237,6 +370,7 @@ def main():
             [pool.submit(fetch_greenhouse, s) for s in gh_slugs]
             + [pool.submit(fetch_lever, s) for s in lv_slugs]
             + [pool.submit(fetch_ashby, s) for s in ab_slugs]
+            + [pool.submit(fetch_smartrecruiters, s) for s in sr_slugs]
         )
         for fut in as_completed(futures):
             fetched.extend(fut.result())

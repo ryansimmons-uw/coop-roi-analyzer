@@ -19,5 +19,35 @@
     "slug": "ai_ml_engineer",
     "display_name": "AI/ML Engineer",
     "description": "Machine Learning, Artificial Intelligence, and Computer Vision roles."
+  },
+  {
+    "slug": "embedded_engineer",
+    "display_name": "Embedded / Firmware Engineer",
+    "description": "Embedded Systems, Firmware, RTOS, and Low-Level Software Engineering roles."
+  },
+  {
+    "slug": "hardware_engineer",
+    "display_name": "Hardware Engineer",
+    "description": "Hardware, PCB, Electrical, ASIC/FPGA, and Lab Testing Engineering roles."
+  },
+  {
+    "slug": "mechanical_engineer",
+    "display_name": "Mechanical Engineer",
+    "description": "Mechanical Engineering, CAD Design, Manufacturing, and Robotics/Controls roles."
+  },
+  {
+    "slug": "supply_chain_analyst",
+    "display_name": "Supply Chain Analyst",
+    "description": "Supply Chain, Logistics, Procurement, and Inventory Planning co-op roles."
+  },
+  {
+    "slug": "operations_analyst",
+    "display_name": "Operations Analyst",
+    "description": "Operations, BizOps, Process Improvement, and Operations Research co-op roles."
+  },
+  {
+    "slug": "accounting_audit_tax",
+    "display_name": "Accounting / Audit / Tax",
+    "description": "Accounting, Audit, and Tax co-op roles for Math/CPA and finance-track students."
   }
 ]

@@ -18,10 +18,9 @@ load_dotenv(BASE_DIR / ".env")
 MODEL_NAME = "gemini-3.5-flash-lite"
 ALLOWED_EFFORT_TIERS = (3, 12, 35, 75, 150)
 
-
-BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 POSITIONS_PATH = DATA_DIR / "allowed_positions.json"
+SKIPPED_HASHES_PATH = DATA_DIR / "skipped_hashes.json"
 
 
 def load_allowed_positions() -> dict[str, str]:
@@ -31,6 +30,19 @@ def load_allowed_positions() -> dict[str, str]:
     with open(POSITIONS_PATH, "r", encoding="utf-8") as f:
         data = json.load(f)
     return {pos["slug"]: pos["display_name"] for pos in data}
+
+
+def load_skipped_hashes() -> set[str]:
+    if SKIPPED_HASHES_PATH.exists():
+        with open(SKIPPED_HASHES_PATH, "r", encoding="utf-8") as f:
+            return set(json.load(f))
+    return set()
+
+
+def save_skipped_hashes(hashes: set[str]):
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    with open(SKIPPED_HASHES_PATH, "w", encoding="utf-8") as f:
+        json.dump(sorted(hashes), f)
 
 
 def make_posting_hash(company: str, title: str, text: str) -> str:
@@ -74,8 +86,8 @@ def load_and_backfill_posting_hashes(cursor) -> set[str]:
 
 def ingest_postings_batch(raw_postings: list[dict]):
     """
-    Deduplicate postings against Supabase and within the input file,
-    then ingest only brand-new postings in batches of 10.
+    Deduplicate postings against Supabase, previously out-of-scope hashes,
+    and within the input file, then ingest only brand-new postings.
     """
     client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
     conn = get_connection()
@@ -93,6 +105,9 @@ def ingest_postings_batch(raw_postings: list[dict]):
             existing_hashes = load_and_backfill_posting_hashes(cur)
             conn.commit()  # Save any backfilled hashes right away
 
+            skipped_hashes = load_skipped_hashes()
+            seen_hashes = existing_hashes | skipped_hashes
+
             # Filter down to ONLY unseen postings before touching Gemini
             new_postings = []
             skipped = 0
@@ -100,17 +115,17 @@ def ingest_postings_batch(raw_postings: list[dict]):
                 company = p.get("company", "Unknown")
                 h = make_posting_hash(company, p["title"], p["text"])
 
-                if h in existing_hashes:
+                if h in seen_hashes:
                     skipped += 1
                     continue
 
-                existing_hashes.add(h)  # Also prevents duplicates within the same file
+                seen_hashes.add(h)  # Also prevents duplicates within the same file
                 p_copy = dict(p)
                 p_copy["_hash"] = h
                 p_copy["_temp_id"] = str(p.get("id", f"row_{idx}"))
                 new_postings.append(p_copy)
 
-            print(f"Skipped {skipped} duplicate postings. Ingesting {len(new_postings)} new postings...")
+            print(f"Skipped {skipped} already-processed postings. Ingesting {len(new_postings)} new postings...")
             if not new_postings:
                 print("Nothing new to ingest.")
                 return
@@ -118,7 +133,9 @@ def ingest_postings_batch(raw_postings: list[dict]):
             existing_skills = get_existing_skills(cur)
             existing_positions = get_existing_positions(cur)
 
-            batch_size = 1
+            batch_size = 2
+            failed_batches = 0
+
             for i in range(0, len(new_postings), batch_size):
                 batch = new_postings[i:i + batch_size]
 
@@ -133,42 +150,37 @@ def ingest_postings_batch(raw_postings: list[dict]):
                 ], indent=2)
 
                 prompt = f"""
-You are a strict job classification pipeline for a TECH AND PRODUCT co-op career advisor. 
-Analyze this batch of internship job postings.
+You are a strict job classification pipeline for a University of Waterloo Engineering, Math, and Computer Science co-op career advisor.
+Analyze this batch of internship/co-op job postings.
 
-TARGET ROLES (Allocate by reading the posting's ACTUAL responsibilities and skills, NOT exact title wording):
+TARGET ROLES (Allocate by reading the posting's ACTUAL responsibilities and skills, NOT just exact title wording):
 {allowed_bullets}
 
 CLASSIFICATION RULES:
-- Match a posting to one of the TARGET ROLES above if its core day-to-day responsibilities genuinely fit that role's description, even if the job title uses unusual phrasing (e.g., "Operations Technical Data Analyst" fits "data_analyst"; "Inbound Innovation Intern" doing PRDs fits "tech_pm").
-- Do NOT force-fit unrelated jobs. If a job's core work is outside all TARGET ROLES above (e.g., civil/geotechnical, mechanical, facilities, sales, HR, general marketing), set "position_slug" to "out_of_scope".
-
-STRICT REJECTION RULE:
-If a job posting is mechanical engineering, civil, chemical, electrical hardware, IT support, marketing, HR, finance, sales, or ANY role outside the 4 tech/product categories above, you MUST set "position_slug" to "out_of_scope" and "position_display_name" to "Out of Scope". Do NOT force-fit jobs into the allowed list.
-
-If a posting belongs to an OUT-OF-SCOPE domain (e.g., Civil Engineering, Geotechnical, Structural, Mechanical, Chemical, Finance, Accounting, Legal, HR, Marketing, Sales, Supply Chain, Nursing), set its `position_slug` to "out_of_scope". The ingestion engine will automatically drop it.
+- Match a posting to the single best-fitting slug from TARGET ROLES above if its core day-to-day responsibilities genuinely fit that role's description, even if the job title uses unusual phrasing (e.g., "Operations Technical Data Analyst" fits "data_analyst"; "Inbound Innovation Intern" doing PRDs fits "tech_pm").
+- Do NOT force-fit unrelated jobs. If a job's core work is outside ALL TARGET ROLES above (e.g., HR, recruiting, general marketing, sales rep/BDR, legal, nursing/medical, facilities, public relations, hospitality/retail), set "position_slug" to "out_of_scope" and "position_display_name" to "Out of Scope". The ingestion engine will automatically drop it.
 
 ALREADY KNOWN POSITION SLUGS: [{known_positions_str}]
 ALREADY KNOWN SKILL SLUGS: [{known_skills_str}]
 
 Return a JSON object with a single key "postings" containing an array of objects. Each object must have:
 - "original_id": string (exact input posting id)
-- "position_slug": broad career category slug in snake_case.
-- "position_display_name": clean, standard industry title. NEVER invent hyper-specific titles like 'Operations Technical Data Analyst' or copy team/company words.
+- "position_slug": exact slug from TARGET ROLES above, or "out_of_scope".
+- "position_display_name": clean, standard industry title matching the chosen slug. NEVER invent hyper-specific titles or copy team/company words.
 - "extracted_skills": array of concrete, learnable tools AND concrete, demonstrable domain practices/methodologies explicitly requested in the posting.
     - Exclude vague personality traits and universal soft skills (e.g., communication, teamwork, leadership, fast-paced).
     - DEDUPLICATION RULE:
         - REUSE a slug from ALREADY KNOWN SKILL SLUGS only if it is a direct synonym for the exact same tool (e.g. "Postgres" -> reuse "sql" or "postgresql"; "JS" -> reuse "javascript").
-        - DO NOT collapse distinct major tools, platforms, or languages into broad buckets. If a posting asks for a distinct technical tool (e.g., Figma, Linux, Docker, AWS, Tableau, Postman) that is NOT in the known list, YOU MUST CREATE A NEW SKILL SLUG FOR IT.
+        - DO NOT collapse distinct major tools, platforms, or languages into broad buckets. If a posting asks for a distinct technical tool (e.g., Figma, Linux, Docker, AWS, Tableau, Postman, SolidWorks, SAP) that is NOT in the known list, YOU MUST CREATE A NEW SKILL SLUG FOR IT.
     - "slug": concise lowercase snake_case representing the broad, standard skill concept.
     - "name": clean human-readable skill name.
     - "category": 'tool' (software, language, framework, equipment) or 'practice' (concrete methodology, analytical workflow, or technical discipline).
-    - "effort_hours": integer estimating hours for a 1st-year engineering/CS student to become "Co-op Resume-Ready" (able to build a small project and handle basic interview questions—NOT full mastery). Choose STRICTLY from these 5 anchored tiers:
+    - "effort_hours": integer estimating hours for a 1st/2nd-year engineering or math student to become "Co-op Resume-Ready" (able to build a small project/case and handle basic interview questions—NOT full mastery). Choose STRICTLY from these 5 anchored tiers:
         - 3 (Afternoon): Examples: Git basics, Postman, Markdown, Jira, Trello, simple CLI tools
-        - 12 (Weekend): Examples: SQL basics, Pandas, Tailwind CSS, Excel PivotTables/VBA, basic unit testing
-        - 35 (2-3 Weeks): Examples: React fundamentals, Docker basics, PowerBI/Tableau, REST APIs, Node/Express basics
-        - 75 (Half-Term): Examples: Python from scratch, TypeScript + full-stack app, AWS/cloud fundamentals, CI/CD pipelines
-        - 150 (Full-Term+): Examples: C++ systems programming, Kubernetes in production, PyTorch/Deep Learning, distributed systems
+        - 12 (Weekend): Examples: SQL basics, Pandas, Tailwind CSS, Excel PivotTables/VBA, basic unit testing, AutoCAD basics
+        - 35 (2-3 Weeks): Examples: React fundamentals, Docker basics, PowerBI/Tableau, REST APIs, SolidWorks basics, financial modeling
+        - 75 (Half-Term): Examples: Python from scratch, TypeScript + full-stack app, AWS/cloud fundamentals, CI/CD pipelines, SAP/ERP workflows
+        - 150 (Full-Term+): Examples: C++ systems programming, Kubernetes in production, PyTorch/Deep Learning, distributed systems, FPGA/ASIC design
 
 RAW POSTINGS BATCH:
 {batch_payload}
@@ -190,21 +202,33 @@ RAW POSTINGS BATCH:
                         break
                     except Exception as e:
                         if attempt == max_retries:
-                            raise e
-                        wait_s = attempt * 3
+                            print(f"[Error] Batch {i // batch_size + 1} failed after {max_retries} attempts: {e}. Skipping batch and continuing...")
+                            failed_batches += 1
+                            parsed = None
+                            break
+                        wait_s = min(60, (2 ** attempt) * 2)
                         print(f"[Warning] Batch failed (attempt {attempt}/{max_retries}): {e}. Retrying in {wait_s}s...")
                         time.sleep(wait_s)
 
+                if parsed is None:
+                    continue
+
                 raw_lookup = {p["_temp_id"]: p for p in batch}
+                inserted_count = 0
+                out_of_scope_count = 0
+                skipped_dirty = False
 
                 for item in parsed.get("postings", []):
-                    raw = raw_lookup.get(item["original_id"])
+                    raw = raw_lookup.get(item.get("original_id"))
                     if not raw:
                         continue
 
                     # 1. Upsert Position
-                    pos_slug = item["position_slug"].lower().strip()
+                    pos_slug = item.get("position_slug", "").lower().strip()
                     if pos_slug not in allowed_positions:
+                        skipped_hashes.add(raw["_hash"])
+                        skipped_dirty = True
+                        out_of_scope_count += 1
                         continue
 
                     if pos_slug not in existing_positions:
@@ -229,6 +253,7 @@ RAW POSTINGS BATCH:
                     if not row_res:
                         continue
                     posting_id = row_res["id"]
+                    inserted_count += 1
 
                     # 3. Upsert Skills & Bridge Link
                     for skill in item.get("extracted_skills", []):
@@ -252,8 +277,13 @@ RAW POSTINGS BATCH:
                         )
 
                 conn.commit()
-                print("Ingestion completed and committed to Supabase!")
-                time.sleep(0.5)  # Prevents API rate limit spikes when running batch_size = 1
+                if skipped_dirty:
+                    save_skipped_hashes(skipped_hashes)
+                print(f"Committed batch! Inserted: {inserted_count}, Out-of-scope cached: {out_of_scope_count}")
+                time.sleep(0.5)
+
+            if failed_batches:
+                print(f"\nFinished with {failed_batches} skipped batch(es) due to API errors. Re-run ingest.py later to retry only those.")
 
     finally:
         conn.close()

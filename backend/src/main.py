@@ -39,6 +39,7 @@ class RoleGapsRequest(BaseModel):
     matched_skill_ids: list[str]
     inferred_interests: list[str]
     readiness_radar: list[dict] | None = None
+    defer_project: bool = False
 
 
 class UnifiedProjectRequest(BaseModel):
@@ -247,6 +248,7 @@ def get_positions():
 def analyze_resume(
     file: UploadFile = File(...),
     target_roles: str | None = Form(None),  # Comma-separated slugs; auto-picks best fit if empty
+    defer_project: bool = Form(False),
 ):
     """Analyzes resume, ranks roles by fastest path to 65-70%, returns top 5 gaps + 1 unified project."""
     if not file.filename or not file.filename.lower().endswith(".pdf"):
@@ -292,7 +294,7 @@ def analyze_resume(
         top_5, backup_skills = _get_gaps_and_backups(selected_roles, analysis["matched_skill_ids"], role_label)
         default_project_skills = _select_skills_to_target(top_5, current_fit_pct)
 
-        unified_project = generate_unified_project(
+        unified_project = None if defer_project else generate_unified_project(
             skills=default_project_skills,
             target_role=role_label,
             inferred_interests=analysis["inferred_interests"],
@@ -354,7 +356,7 @@ def get_role_gaps(payload: RoleGapsRequest):
         top_5, backup_skills = _get_gaps_and_backups(payload.target_roles, payload.matched_skill_ids, role_label)
         default_project_skills = _select_skills_to_target(top_5, current_fit_pct)
 
-        unified_project = generate_unified_project(
+        unified_project = None if payload.defer_project else generate_unified_project(
             skills=default_project_skills,
             target_role=role_label,
             inferred_interests=payload.inferred_interests,
