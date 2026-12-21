@@ -6,7 +6,7 @@ from pydantic import BaseModel
 try:
     from src.llm_helper import generate_structured
 except ImportError:
-    from llm_helper import generate_structured
+    from src.llm_helper import generate_structured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 POSITIONS_PATH = BASE_DIR / "data" / "allowed_positions.json"
