@@ -83,35 +83,41 @@
       border: 1px solid rgba(255, 255, 255, 0.06);
     }
     body header.app-header {
-      background: linear-gradient(180deg, rgba(10, 30, 42, 0.72) 0%, rgba(8, 22, 30, 0.48) 100%);
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
-      border-color: rgba(45, 212, 191, 0.16);
-      box-shadow: inset 0 -1px 0 rgba(56, 189, 248, 0.06);
+      background: transparent;
+      border: none;
+      box-shadow: none;
     }
 
-    /* ---------- Upload page: unified dark-teal surface aesthetic ---------- */
+    /* ---------- Upload page: splat-integrated frosted teal controls ---------- */
     #dropzone {
-      background: rgba(12, 31, 36, 0.78);
-      border-color: rgba(45, 212, 191, 0.34);
-      -webkit-backdrop-filter: blur(8px);
-      backdrop-filter: blur(8px);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+      background: rgba(15, 48, 52, 0.34);
+      border-color: rgba(94, 234, 212, 0.28);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
     }
     #dropzone:hover, #dropzone.dz-active {
       border-color: #2dd4bf;
-      background: rgba(15, 43, 47, 0.9);
+      background: rgba(20, 62, 66, 0.48);
     }
     .role-chip {
-      background: rgba(12, 31, 36, 0.78);
-      border-color: rgba(53, 80, 90, 0.65);
-      -webkit-backdrop-filter: blur(8px);
-      backdrop-filter: blur(8px);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.035);
+      background: rgba(15, 48, 52, 0.34);
+      border-color: rgba(94, 234, 212, 0.22);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.07);
     }
     .role-chip:hover {
       border-color: rgba(45, 212, 191, 0.45);
-      background: rgba(15, 38, 43, 0.88);
+      background: rgba(20, 60, 64, 0.46);
+    }
+    #role-dropdown-panel .role-chip {
+      background: rgba(12, 31, 36, 0.85);
+      border-color: rgba(53, 80, 90, 0.65);
+    }
+    #role-dropdown-panel .role-chip:hover {
+      border-color: rgba(45, 212, 191, 0.5);
+      background: rgba(15, 42, 47, 0.95);
     }
     .role-chip:has(input:checked) {
       border-color: #2dd4bf;
@@ -131,13 +137,13 @@
       color: #f3f8f9;
     }
 
-    .splat { position: absolute; z-index: 0; pointer-events: none; max-width: none; width: min(155%, 760px);
-      left: 50%; top: 50%; transform: translate(-50%, -50%); animation: splatDrift 28s ease-in-out infinite alternate; }
+    .splat { position: absolute; z-index: 0; pointer-events: none; max-width: none; width: min(178%, 880px);
+      left: 50%; top: 50%; transform: translate(-50%, -50%) scaleX(1.16) scaleY(0.94); animation: splatDrift 28s ease-in-out infinite alternate; }
     @keyframes splatDrift {
-      from { transform: translate(-50%, -50%) rotate(-1.2deg) scale(1); }
-      to   { transform: translate(-50%, -50%) rotate(1.4deg) scale(1.018); }
+      from { transform: translate(-50%, -50%) rotate(-1.2deg) scaleX(1.16) scaleY(0.94); }
+      to   { transform: translate(-50%, -50%) rotate(1.4deg) scaleX(1.18) scaleY(0.96); }
     }
-    @media (max-width: 1023px) { .splat { width: 210%; } }
+    @media (max-width: 1023px) { .splat { width: 230%; } }
     @media (prefers-reduced-motion: reduce) { .splat { animation: none; } }
 
     body .step-circle.bg-white { background: #0a1316; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -150,12 +156,12 @@
 
     /* ---------- Primary buttons ---------- */
     body #analyze-btn:disabled {
-      background: rgba(12, 31, 36, 0.78);
-      border: 1px solid rgba(53, 80, 90, 0.65);
-      color: #7d9ba3;
-      -webkit-backdrop-filter: blur(8px);
-      backdrop-filter: blur(8px);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.035);
+      background: rgba(15, 48, 52, 0.34);
+      border: 1px solid rgba(94, 234, 212, 0.20);
+      color: #9db5bb;
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.07);
     }
     body #analyze-btn:not(:disabled),
     body .btn-teal-primary:not(:disabled),
@@ -208,7 +214,7 @@
     <span class="a3"></span>
   </div>
 
-  <header class="app-header border-b sticky top-0 z-50">
+  <header class="app-header relative z-50">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
       <button type="button" onclick="resetApp()" class="flex items-center space-x-3.5 cursor-pointer focus:outline-none" aria-label="Back to main page">
         <svg class="h-9 w-auto flex-shrink-0" role="img" aria-label="coopready.ca" viewBox="0 0 898 173" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -233,22 +239,24 @@
           <h1 class="hero-title text-4xl sm:text-5xl lg:text-6xl font-bold text-slate-900 mb-5">Find Your Highest-ROI <span class="hero-accent">Skill Gaps</span></h1>
           <p class="text-slate-500 text-base sm:text-lg max-w-md leading-relaxed">Upload your resume and select one or more target co-op roles. Selecting multiple roles optimizes for the best skills across all of them combined.</p>
 
-          <div class="mt-8 grid grid-cols-3 gap-3 sm:gap-4 max-w-md">
-            <div class="rounded-xl border border-slate-200/70 bg-[#0c1f24]/70 px-3.5 py-3">
+          <div class="mt-9 flex items-center gap-6 sm:gap-8">
+            <div>
               <div class="flex items-center gap-1.5 text-indigo-400 mb-1.5">
                 <i data-lucide="briefcase" class="w-4 h-4 flex-shrink-0"></i>
                 <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Listings</span>
               </div>
               <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-none tabular-nums">1000<span class="text-indigo-400">+</span></div>
             </div>
-            <div class="rounded-xl border border-slate-200/70 bg-[#0c1f24]/70 px-3.5 py-3">
+            <div class="self-stretch w-px bg-slate-200/70"></div>
+            <div>
               <div class="flex items-center gap-1.5 text-indigo-400 mb-1.5">
                 <i data-lucide="layers" class="w-4 h-4 flex-shrink-0"></i>
                 <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Skills</span>
               </div>
               <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-none tabular-nums">300<span class="text-indigo-400">+</span></div>
             </div>
-            <div class="rounded-xl border border-slate-200/70 bg-[#0c1f24]/70 px-3.5 py-3">
+            <div class="self-stretch w-px bg-slate-200/70"></div>
+            <div>
               <div class="flex items-center gap-1.5 text-indigo-400 mb-1.5">
                 <i data-lucide="target" class="w-4 h-4 flex-shrink-0"></i>
                 <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Positions</span>
