@@ -253,6 +253,7 @@ RAW POSTINGS BATCH:
 
                 conn.commit()
                 print("Ingestion completed and committed to Supabase!")
+                time.sleep(0.5)  # Prevents API rate limit spikes when running batch_size = 1
 
     finally:
         conn.close()
