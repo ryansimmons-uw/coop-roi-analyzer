@@ -410,20 +410,20 @@
     <div id="results-view" class="hidden space-y-6">
 
       <!-- Profile strip -->
-      <div class="card px-5 py-4">
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div class="space-y-2 flex-1 min-w-0">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-faint">Your skills (<span id="matched-count-badge">0</span>)</span>
-              <div id="matched-skills-pills" class="inline-flex flex-wrap gap-1.5"></div>
+      <div class="border-b border-line/70 pb-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="space-y-1 flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-faint">Your skills (<span id="matched-count-badge">0</span>)</span>
+              <div id="matched-skills-pills" class="inline-flex flex-wrap gap-1"></div>
             </div>
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-faint">Interests</span>
-              <div id="inferred-themes-pills" class="inline-flex flex-wrap items-center gap-1.5"></div>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-faint">Interests</span>
+              <div id="inferred-themes-pills" class="inline-flex flex-wrap items-center gap-1"></div>
             </div>
           </div>
 
-          <button onclick="resetApp()" class="btn-ghost self-start lg:self-center text-xs px-3.5 py-2 whitespace-nowrap">
+          <button onclick="resetApp()" class="self-start lg:self-center text-[11px] font-medium text-mute hover:text-ink border border-line hover:border-faint/60 px-2.5 py-1 rounded-lg whitespace-nowrap transition-colors cursor-pointer">
             Upload New Resume
           </button>
         </div>
@@ -1273,11 +1273,11 @@ PACING INSTRUCTIONS:
       const matchedBox = document.getElementById('matched-skills-pills');
       matchedBox.innerHTML = '';
       if (globalProfile.matched_skills.length === 0) {
-        matchedBox.innerHTML = '<span class="text-xs text-faint">No catalog skills detected yet.</span>';
+        matchedBox.innerHTML = '<span class="text-[11px] text-faint">No catalog skills detected yet.</span>';
       } else {
         globalProfile.matched_skills.forEach(s => {
           const pill = document.createElement('span');
-          pill.className = "text-xs font-medium bg-canvas text-ink px-2 py-1 rounded-md";
+          pill.className = "text-[11px] text-mute bg-white/[0.04] border border-white/[0.05] px-1.5 py-0.5 rounded";
           pill.innerText = s.display_name;
           matchedBox.appendChild(pill);
         });
@@ -1287,7 +1287,7 @@ PACING INSTRUCTIONS:
       themesBox.innerHTML = '';
       globalProfile.inferred_interests.forEach((theme, idx) => {
         const pill = document.createElement('span');
-        pill.className = "text-xs text-mute";
+        pill.className = "text-[11px] text-faint";
         pill.innerText = idx < globalProfile.inferred_interests.length - 1 ? `${theme} ·` : theme;
         themesBox.appendChild(pill);
       });
