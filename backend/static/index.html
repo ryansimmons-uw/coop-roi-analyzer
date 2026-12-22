@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Co-op Skill ROI Analyzer</title>
+  <title>CoopReady - Skill Analyzer</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20viewBox=%220%20-10.5%20194%20194%22%20fill=%22none%22%20xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cpath%20d=%22M39.7541%2066.9677C55.6558%2026.043%2078.7131%204.78336%20108.926%203.18889C140.73%20-5.03063e-05%20161.137%204.51761%20170.148%2016.7419C172.798%2020.4623%20175.183%2025.7772%20177.303%2032.6866C180.484%2038.0015%20184.459%2042.7849%20189.23%2047.0368C190.29%2050.2258%20189.23%2051.5545%20186.049%2051.023C173.858%2045.7081%20164.052%2041.7219%20156.631%2039.0645C143.38%2027.9032%20130.658%2022.854%20118.467%2023.917C94.0847%2023.3855%2078.9782%2038.2672%2073.1476%2068.5622C70.4973%2082.9124%2076.3279%2095.6682%2090.6394%20106.829C103.891%20127.558%20129.333%20129.684%20166.967%20113.207C164.847%20120.117%20160.342%20127.026%20153.451%20133.935H190.82C170.148%20160.51%20144.175%20172.468%20112.902%20169.811C81.0984%20166.622%2058.5711%20150.412%2045.3197%20121.18C16.1667%20112.144%201.85521%2087.9615%202.38526%2048.6313L39.7541%2066.9677Z%22%20fill=%22%2303B1B6%22/%3E%3Cpath%20d=%22M39.7541%2066.9677C55.6557%2053.6805%2069.7022%2045.9739%2081.8934%2043.8479C72.8825%2058.1981%2070.2322%2072.5484%2073.9426%2086.8986C85.6038%2099.1229%2097.5301%20112.41%20109.721%20126.76C127.213%20145.894%20150.005%20152.803%20178.098%20147.488C158.486%20165.028%20136.489%20172.468%20112.107%20169.811C96.2049%20169.811%2084.8087%20158.915%2077.918%20137.124C71.0273%20121.711%2067.0519%20103.109%2065.9918%2081.3179L39.7541%2066.9677Z%22%20fill=%22%23FDFDFD%22/%3E%3Cpath%20d=%22M143.91%208.76953C152.391%209.30102%20156.366%2015.9446%20155.836%2028.7004L158.221%2039.0645C152.921%2038.533%20146.56%2036.1413%20139.139%2031.8893L143.91%208.76953Z%22%20fill=%22%23FDFDFD%22/%3E%3C/svg%3E">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -156,7 +156,14 @@
     body .step-circle.bg-white { background: #0a1316; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
     /* ---------- Geese flying behind the upload card (overlapping the splat, clearly visible) ---------- */
-    .goose { position: absolute; z-index: 1; pointer-events: none; height: auto; filter: drop-shadow(0 18px 30px rgba(0,0,0,.45)); }
+    .goose {
+      position: absolute;
+      z-index: 1;
+      pointer-events: none;
+      height: auto;
+      opacity: 0.8;
+      filter: brightness(0.92) drop-shadow(0 18px 30px rgba(0, 0, 0, 0.45));
+    }
     .goose-1 { width: 220px; top: -78px; right: -42px; transform: rotate(-6deg); }
     .goose-2 { width: 185px; bottom: 110px; left: -164px; transform: rotate(4deg); }
     .goose-3 { width: 155px; bottom: -52px; right: 24px; transform: rotate(-3deg); }
@@ -165,8 +172,8 @@
     }
     @media (max-width: 1023px) {
       .goose {
-        opacity: 0.18;
-        filter: brightness(0.4) contrast(1.1) drop-shadow(0 8px 16px rgba(0,0,0,0.4));
+        opacity: 0.5;
+        filter: brightness(0.5) contrast(1.1) drop-shadow(0 8px 16px rgba(0,0,0,0.4));
       }
       .goose-1 { width: 175px; top: -64px; right: -6px; }
       .goose-2 { width: 155px; bottom: 96px; left: -56px; }
@@ -253,14 +260,14 @@
       <div class="w-full grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center py-2">
 
         <div class="text-left">
-          <h1 class="hero-title text-4xl sm:text-5xl lg:text-6xl font-bold text-slate-900 mb-5">Find Your Highest-ROI <span class="hero-accent">Skill Gaps</span></h1>
-          <p class="text-slate-500 text-base sm:text-lg max-w-md leading-relaxed">Upload your resume and select one or more target co-op roles. Selecting multiple roles optimizes for the best skills across all of them combined.</p>
+          <h1 class="hero-title text-4xl sm:text-5xl lg:text-6xl font-bold text-slate-900 mb-5">Optimize Your Skills, <span class="hero-accent">Maximize Your Chances.</span></h1>
+          <p class="text-slate-500 text-base sm:text-lg max-w-md leading-relaxed">Stop guessing what recruiters are looking for. Compare your resume against over a thousand live co-op postings and find the highest ROI skills to build.</p>
 
           <div class="mt-9 flex items-center gap-6 sm:gap-8">
             <div>
               <div class="flex items-center gap-1.5 text-indigo-400 mb-1.5">
                 <i data-lucide="briefcase" class="w-4 h-4 flex-shrink-0"></i>
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Listings</span>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Co-op Postings</span>
               </div>
               <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-none tabular-nums">1000<span class="text-indigo-400">+</span></div>
             </div>
@@ -268,7 +275,7 @@
             <div>
               <div class="flex items-center gap-1.5 text-indigo-400 mb-1.5">
                 <i data-lucide="layers" class="w-4 h-4 flex-shrink-0"></i>
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Skills</span>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Co-op Skills</span>
               </div>
               <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-none tabular-nums">300<span class="text-indigo-400">+</span></div>
             </div>
@@ -276,7 +283,7 @@
             <div>
               <div class="flex items-center gap-1.5 text-indigo-400 mb-1.5">
                 <i data-lucide="target" class="w-4 h-4 flex-shrink-0"></i>
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Positions</span>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Co-op Positions</span>
               </div>
               <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-none tabular-nums">20</div>
             </div>
@@ -411,10 +418,10 @@
     </div>
 
     <!-- RESULTS DASHBOARD -->
-    <div id="results-view" class="hidden space-y-6">
+    <div id="results-view" class="hidden flex flex-col gap-6">
 
       <!-- Profile strip -->
-      <div class="border-b border-line/70 pb-3">
+      <div class="order-2 lg:order-1 border-b lg:border-b-0 border-t-0 max-lg:border-t max-lg:border-b-0 pb-3 lg:pb-3 pt-0 max-lg:pt-3">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div class="space-y-1 flex-1 min-w-0">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -433,7 +440,7 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] gap-6 items-start">
+      <div class="order-1 lg:order-2 grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] gap-6 items-start">
 
         <!-- LEFT: selected role + ranked skills -->
         <div class="space-y-4 min-w-0">
@@ -451,7 +458,7 @@
             <div id="role-fits" class="relative" data-open="false">
               <button id="role-fits-btn" type="button" onclick="toggleRoleFits()" aria-haspopup="true" aria-expanded="false" class="btn-ghost inline-flex items-center gap-2 text-sm px-4 py-2.5 border border-slate-200">
                 <i data-lucide="target" class="w-4 h-4 text-accent"></i>
-                <span>See the positions you're closest to (techincal skills)</span>
+                <span>See the positions you're closest to<span class="hidden lg:inline"> (techincal skills)</span></span>
                 <i data-lucide="chevron-down" class="chev w-4 h-4 text-faint transition-transform"></i>
               </button>
               <div id="role-fits-panel" class="menu-panel hidden absolute left-0 top-full mt-2 z-40 w-[min(440px,92vw)] rounded-2xl border border-slate-200 p-3">
