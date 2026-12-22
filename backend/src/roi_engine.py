@@ -9,11 +9,11 @@ except ImportError:
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-MIN_COMPETITIVE_PCT = 65.0
-TARGET_COMPETITIVE_PCT = 70.0
+MIN_COMPETITIVE_PCT = 60.0
+TARGET_COMPETITIVE_PCT = 65.0
 
 
-def get_available_positions(min_postings: int = 3) -> list[dict[str, str]]:
+def get_available_positions(min_postings: int = 5) -> list[dict[str, str]]:
     """
     Fetch dynamic positions from Supabase that have at least `min_postings`.
     Hides one-off orphan roles until they have enough data for valid math.
@@ -86,15 +86,22 @@ def rank_skills_for_role(
             )
             rows = cur.fetchall()
 
-        total_role_weight = 0.0
         enriched = []
+        primary_count = 0
         for row in rows:
             app_target = row["mention_count"] / total_postings
             effort = max(1, int(row["effort_hours"] or 10))
             skill_weight = app_target * math.log2(effort + 1)
-            if app_target >= 0.05:
-                total_role_weight += skill_weight
+            if app_target >= 0.10:
+                primary_count += 1
             enriched.append((row, app_target, effort, skill_weight))
+
+        denom_cutoff = 0.10 if primary_count >= 4 else 0.05
+        total_role_weight = sum(
+            skill_weight
+            for _, app_target, _, skill_weight in enriched
+            if app_target >= denom_cutoff
+        )
 
         ranked = []
         already_known = set(matched_skill_ids)
@@ -133,17 +140,22 @@ def calculate_role_readiness(
     """
     Practical Competitive Readiness Model:
     1. Computes Demand x Depth Weighted Fit %: sum(appearance * log2(effort + 1)).
-    2. Calculates minimum WHOLE-skill hours needed to enter the 65%-70% competitive band
+    2. Calculates minimum WHOLE-skill hours needed to enter the 60%-65% competitive band
        (using Top-5 >=10% appearance first sorted by fit_delta / effort, then overflow;
-       stops once >=65% if the next skill would overshoot 70%).
-    3. Ranks roles by lowest hours to reach 65%-70% competitive fit.
+       skips skills once >=60% if the next skill would overshoot 65%).
+    3. Ranks roles by lowest hours to reach 60%-65% competitive fit.
     """
     already_known = set(matched_skill_ids)
     role_scores = []
 
     for role in available_roles:
         slug = role["slug"]
-        ranked_skills = rank_skills_for_role(slug, matched_skill_ids=[], min_appearance=0.05)
+        primary_skills = rank_skills_for_role(slug, matched_skill_ids=[], min_appearance=0.10)
+        ranked_skills = (
+            primary_skills
+            if len(primary_skills) >= 4
+            else rank_skills_for_role(slug, matched_skill_ids=[], min_appearance=0.05)
+        )
 
         if not ranked_skills or len(ranked_skills) < 4:
             continue
@@ -190,7 +202,7 @@ def calculate_role_readiness(
                     if running_pct >= TARGET_COMPETITIVE_PCT:
                         break
                     if running_pct >= MIN_COMPETITIVE_PCT and (running_pct + delta_pct) > TARGET_COMPETITIVE_PCT:
-                        break
+                        continue
                     hours_to_competitive += effort_h
                     running_pct += delta_pct
                 if running_pct >= MIN_COMPETITIVE_PCT:

@@ -177,14 +177,11 @@ def _select_skills_to_target(
 ) -> list[dict]:
     """
     Pick up to `max_skills` from the displayed skills representing the fastest path
-    to the 65%-70% competitive band (ordered by fit_delta_pct / effort_hours),
-    stopping once >= 65% if the next skill would overshoot 70%.
+    to the 60%-65% competitive band (ordered by fit_delta_pct / effort_hours),
+    skipping skills once >= 60% if the next skill would overshoot 65%.
     """
     if not skills:
         return []
-
-    if current_fit_pct >= min_pct:
-        return skills[:2]
 
     by_efficiency = sorted(
         skills,
@@ -192,14 +189,17 @@ def _select_skills_to_target(
         reverse=True,
     )
 
+    if current_fit_pct >= min_pct:
+        return by_efficiency[:2]
+
     chosen_ids = set()
     running_fit = current_fit_pct
-    for s in by_efficiency[:max_skills]:
+    for s in by_efficiency:
+        if len(chosen_ids) >= max_skills or running_fit >= target_pct:
+            break
         delta = s.get("fit_delta_pct", 0.0)
-        if running_fit >= target_pct:
-            break
         if running_fit >= min_pct and (running_fit + delta) > target_pct:
-            break
+            continue
         chosen_ids.add(s["id"])
         running_fit += delta
 
@@ -250,7 +250,7 @@ def analyze_resume(
     target_roles: str | None = Form(None),  # Comma-separated slugs; auto-picks best fit if empty
     defer_project: bool = Form(False),
 ):
-    """Analyzes resume, ranks roles by fastest path to 65-70%, returns top 5 gaps + 1 unified project."""
+    """Analyzes resume, ranks roles by fastest path to 60-65%, returns top 5 gaps + 1 unified project."""
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Please upload a valid .pdf file.")
 

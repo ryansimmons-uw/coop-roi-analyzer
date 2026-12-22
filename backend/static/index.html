@@ -220,7 +220,7 @@
 
     /* ---------- Results view components ---------- */
     .fit-track { position: relative; height: 6px; width: 100%; background: #24383f; border-radius: 9999px; overflow: hidden; display: flex; }
-    .fit-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; opacity: .5; left: 70%; }
+    .fit-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; opacity: .5; left: 62.5%; }
 
     .row-actions a, .row-actions button { color: #9db5bb; transition: color .15s; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
     .row-actions a:hover, .row-actions button:hover { color: #f3f8f9; text-decoration-color: currentColor; }
@@ -253,7 +253,7 @@
     </div>
   </header>
 
-  <main class="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6 flex flex-col">
+  <main class="relative z-20 lg:z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6 flex flex-col">
 
     <!-- UPLOAD VIEW -->
     <div id="upload-view" class="flex-1 flex items-center">
@@ -342,7 +342,6 @@
             <div class="mt-5">
               <div class="flex items-center justify-between mb-2">
                 <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Target Co-op Positions (Select 1 or more)</span>
-                <span class="text-[11px] text-slate-400">Leave blank to auto-pick</span>
               </div>
               <div id="role-dropdown-wrap" class="relative" data-open="false">
                 <div onclick="openRoleDropdown()" class="role-chip w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border transition-all cursor-text">
@@ -625,10 +624,26 @@
       }
     }
 
+    function updateAnalyzeBtn() {
+      const checkedCount = document.querySelectorAll('.pos-checkbox:checked').length;
+      document.getElementById('analyze-btn').disabled = !selectedFile || checkedCount === 0;
+    }
+
+    function clearResumeWarning() {
+      const zone = document.getElementById('dropzone');
+      const label = document.getElementById('file-label');
+      if (zone) zone.style.borderColor = '';
+      if (label) {
+        label.style.color = '';
+        if (!selectedFile) label.innerText = 'Click to upload your resume';
+      }
+    }
+
     function setSelectedFile(file) {
       selectedFile = file;
+      clearResumeWarning();
       document.getElementById('file-label').innerText = file.name;
-      document.getElementById('analyze-btn').disabled = false;
+      updateAnalyzeBtn();
     }
 
     function handleFileSelect(e) {
@@ -742,7 +757,19 @@
     }
 
     async function submitAnalysis() {
-      if (!selectedFile) return;
+      if (!selectedFile) {
+        const zone = document.getElementById('dropzone');
+        const label = document.getElementById('file-label');
+        if (zone) {
+          zone.style.borderColor = '#fb7185';
+          zone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        if (label) {
+          label.innerText = 'Please upload your resume (PDF) first';
+          label.style.color = '#fb7185';
+        }
+        return;
+      }
 
       checkedTargetRoles = Array.from(document.querySelectorAll('.pos-checkbox:checked')).map(cb => cb.value);
 
@@ -1122,14 +1149,12 @@ PACING INSTRUCTIONS:
                   <h3 class="text-[15px] lg:text-base font-semibold leading-snug lg:leading-normal lg:truncate">${s.display_name}</h3>
                   ${idx === 0 ? '<span class="text-[10px] font-bold text-accent bg-accent-soft rounded px-1.5 py-0.5 uppercase tracking-wide flex-shrink-0">Highest ROI</span>' : ''}
                 </div>
-                <span class="text-xs lg:text-sm font-bold text-accent flex-shrink-0 pt-0.5 lg:pt-0">+${s.fit_delta_pct}% fit</span>
+                <span class="text-xs lg:text-sm font-bold text-accent flex-shrink-0 pt-0.5 lg:pt-0">${s.appearance_pct}% of ${isCombined ? 'roles' : 'postings'}</span>
               </div>
 
               <div class="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-mute">
                 <div class="flex items-center gap-x-2">
-                  <span><strong class="text-white font-semibold">${s.appearance_pct}%</strong> of ${isCombined ? 'roles' : 'postings'}</span>
-                  <span class="text-line">|</span>
-                  <span>~${s.effort_hours}h</span>
+                  <span><strong class="text-white font-semibold">~${s.effort_hours}h</strong></span>
                 </div>
                 <div class="row-actions flex items-center gap-3 font-medium">
                   <button onclick="dismissSkill('${s.id}', ${idx + 1})" class="whitespace-nowrap">I already know this</button>
@@ -1205,7 +1230,7 @@ PACING INSTRUCTIONS:
                 <button type="button" onclick="toggleAddSkill()" aria-label="Add a skill" title="Add a skill" class="inline-flex items-center gap-1 border border-dashed border-accent/50 text-accent hover:bg-accent-soft rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors">
                   <i data-lucide="plus" class="w-3.5 h-3.5"></i>Add
                 </button>
-                <div id="add-skill-panel" class="menu-panel hidden absolute left-0 top-full mt-2 z-40 w-[min(300px,80vw)] rounded-xl border border-slate-200 p-1.5 max-h-64 overflow-y-auto">${addListHtml}</div>
+                <div id="add-skill-panel" class="menu-panel hidden absolute left-0 top-full mt-2 z-40 w-[min(300px,calc(100vw-2rem))] lg:w-[min(300px,80vw)] rounded-xl border border-slate-200 p-1.5 max-h-64 overflow-y-auto">${addListHtml}</div>
               </div>
             </div>
             <p class="text-xs text-mute leading-snug mt-2.5">Pre-selected as your fastest realistic route to a competitive skill match. Remove any with × or add more with +.</p>
@@ -1223,7 +1248,7 @@ PACING INSTRUCTIONS:
               <div class="fit-tick" title="Competitive skill fit"></div>
             </div>
             <div class="relative h-4 mt-1">
-              <span class="absolute text-[10px] text-faint -translate-x-1/2 whitespace-nowrap" style="left:70%">Competitive skill fit</span>
+              <span class="absolute text-[10px] text-faint -translate-x-1/2 whitespace-nowrap" style="left:62.5%">Competitive skill fit</span>
             </div>
           </div>
 
@@ -1493,6 +1518,7 @@ PACING INSTRUCTIONS:
       initialCombinedKey = null;
       checkedTargetRoles = [];
       document.getElementById('resume-input').value = '';
+      clearResumeWarning();
       document.getElementById('file-label').innerText = 'Click to upload your resume';
       document.getElementById('analyze-btn').disabled = true;
       document.getElementById('analyze-btn').classList.remove('hidden');
@@ -1534,12 +1560,25 @@ PACING INSTRUCTIONS:
 
     function toggleAddSkill() {
       const panel = document.getElementById('add-skill-panel');
-      if (panel) panel.classList.toggle('hidden');
+      if (!panel) return;
+      const opening = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden');
+      if (opening && window.innerWidth < 1024) {
+        panel.style.left = '0px';
+        const rect = panel.getBoundingClientRect();
+        const targetLeft = (window.innerWidth - rect.width) / 2;
+        panel.style.left = `${targetLeft - rect.left}px`;
+      } else {
+        panel.style.left = '';
+      }
     }
 
     function closeAddSkill() {
       const panel = document.getElementById('add-skill-panel');
-      if (panel) panel.classList.add('hidden');
+      if (panel) {
+        panel.classList.add('hidden');
+        panel.style.left = '';
+      }
     }
 
     function toggleRoleFits() {
@@ -1653,6 +1692,7 @@ PACING INSTRUCTIONS:
         clearEl.classList.remove('hidden');
         if (hintEl) hintEl.classList.add('hidden');
       }
+      updateAnalyzeBtn();
     }
 
     document.addEventListener('click', (e) => {
