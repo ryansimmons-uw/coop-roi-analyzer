@@ -2,7 +2,7 @@ import io
 import math
 from pathlib import Path
 import pdfplumber
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -246,6 +246,7 @@ def get_positions():
 
 @app.post("/api/analyze")
 def analyze_resume(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     target_roles: str | None = Form(None),  # Comma-separated slugs; auto-picks best fit if empty
     defer_project: bool = Form(False),
@@ -310,7 +311,8 @@ def analyze_resume(
         matched_count=len(analysis["matched_skill_ids"]),
         top_3_skill_ids=[s["id"] for s in default_project_skills],
     )
-    log_event(
+    background_tasks.add_task(
+        log_event,
         event_name="resume_analyzed",
         run_id=run_id,
         role_slug=",".join(selected_roles),
@@ -384,7 +386,7 @@ def get_role_gaps(payload: RoleGapsRequest):
 
 
 @app.post("/api/unified-project")
-def regenerate_unified_project(payload: UnifiedProjectRequest):
+def regenerate_unified_project(payload: UnifiedProjectRequest, background_tasks: BackgroundTasks):
     """Regenerate the 1 unified project for user-checked skills."""
     if not payload.skills:
         raise HTTPException(status_code=400, detail="Select at least one skill.")
@@ -398,7 +400,8 @@ def regenerate_unified_project(payload: UnifiedProjectRequest):
         )
         total_hours = sum(int(s.get("effort_hours") or 0) for s in payload.skills)
         if not payload.auto_triggered:
-            log_event(
+            background_tasks.add_task(
+                log_event,
                 event_name="project_regenerated",
                 run_id=payload.run_id,
                 role_slug=payload.role_slug,
@@ -417,13 +420,15 @@ def regenerate_unified_project(payload: UnifiedProjectRequest):
 
 
 @app.post("/api/dismiss-skill")
-def dismiss_skill(payload: DismissSkillRequest):
+def dismiss_skill(payload: DismissSkillRequest, background_tasks: BackgroundTasks):
     """Log 'I already know this', add skill to matched list, and recompute role readiness."""
-    save_feedback(
+    background_tasks.add_task(
+        save_feedback,
         run_id=payload.run_id,
         dismissed_skill_id=payload.dismissed_skill_id,
     )
-    log_event(
+    background_tasks.add_task(
+        log_event,
         event_name="skill_dismissed",
         run_id=payload.run_id,
         role_slug=payload.role_slug,
@@ -443,9 +448,10 @@ def dismiss_skill(payload: DismissSkillRequest):
 
 
 @app.post("/api/event")
-def track_kpi_event(payload: EventRequest):
+def track_kpi_event(payload: EventRequest, background_tasks: BackgroundTasks):
     """Record client-side KPI button/interaction events."""
-    log_event(
+    background_tasks.add_task(
+        log_event,
         event_name=payload.event_name,
         run_id=payload.run_id,
         role_slug=payload.role_slug,
@@ -456,7 +462,7 @@ def track_kpi_event(payload: EventRequest):
 
 
 @app.post("/api/feedback")
-def submit_feedback(payload: FeedbackRequest):
+def submit_feedback(payload: FeedbackRequest, background_tasks: BackgroundTasks):
     if payload.rating not in (1, -1):
         raise HTTPException(status_code=400, detail="rating must be 1 or -1.")
 
@@ -465,7 +471,8 @@ def submit_feedback(payload: FeedbackRequest):
         rating=payload.rating,
         comment=payload.comment,
     )
-    log_event(
+    background_tasks.add_task(
+        log_event,
         event_name="feedback_submitted",
         run_id=payload.run_id,
         metadata={"rating": payload.rating},

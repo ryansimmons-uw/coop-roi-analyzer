@@ -145,17 +145,74 @@ def calculate_role_readiness(
        skips skills once >=60% if the next skill would overshoot 65%).
     3. Ranks roles by lowest hours to reach 60%-65% competitive fit.
     """
+    if not available_roles:
+        return []
+
+    role_slugs = [role["slug"] for role in available_roles]
+    skills_by_role: dict[str, list[dict[str, Any]]] = {slug: [] for slug in role_slugs}
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                WITH role_totals AS (
+                    SELECT pos.id AS position_id, pos.slug AS role_slug, COUNT(*) AS total_postings
+                    FROM postings p
+                    JOIN positions pos ON p.position_id = pos.id
+                    WHERE pos.slug = ANY(%s)
+                    GROUP BY pos.id, pos.slug
+                )
+                SELECT
+                    rt.role_slug,
+                    rt.total_postings,
+                    s.slug AS skill_slug,
+                    s.effort_hours,
+                    COUNT(DISTINCT ps.posting_id) AS mention_count
+                FROM role_totals rt
+                JOIN postings p ON p.position_id = rt.position_id
+                JOIN posting_skills ps ON ps.posting_id = p.id
+                JOIN skills s ON s.id = ps.skill_id
+                GROUP BY
+                    rt.role_slug,
+                    rt.total_postings,
+                    s.id,
+                    s.slug,
+                    s.effort_hours
+                """,
+                (role_slugs,),
+            )
+            rows = cur.fetchall()
+    finally:
+        conn.close()
+
+    for row in rows:
+        total_postings = row["total_postings"]
+        if not total_postings:
+            continue
+        app_target = row["mention_count"] / total_postings
+        if app_target < 0.05:
+            continue
+        effort = max(1, int(row["effort_hours"] or 10))
+        roi_score = round(app_target / math.log2(effort + 1), 4)
+        skills_by_role[row["role_slug"]].append({
+            "id": row["skill_slug"],
+            "effort_hours": effort,
+            "app_target": app_target,
+            "appearance_pct": round(app_target * 100, 1),
+            "roi_score": roi_score,
+        })
+
     already_known = set(matched_skill_ids)
     role_scores = []
 
     for role in available_roles:
         slug = role["slug"]
-        primary_skills = rank_skills_for_role(slug, matched_skill_ids=[], min_appearance=0.10)
-        ranked_skills = (
-            primary_skills
-            if len(primary_skills) >= 4
-            else rank_skills_for_role(slug, matched_skill_ids=[], min_appearance=0.05)
-        )
+        all_role_skills = skills_by_role.get(slug, [])
+        all_role_skills.sort(key=lambda item: item["roi_score"], reverse=True)
+
+        primary_skills = [s for s in all_role_skills if s["app_target"] >= 0.10]
+        ranked_skills = primary_skills if len(primary_skills) >= 4 else all_role_skills
 
         if not ranked_skills or len(ranked_skills) < 4:
             continue
