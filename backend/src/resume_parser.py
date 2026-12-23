@@ -97,10 +97,11 @@ RULES:
    c. OPERATIONAL IMPLEMENTATION (Action + Tool = Competence): 
       The candidate explicitly describes implementing, building, or executing the practical workflow of a catalog skill using industry tools or technical metrics, even if they describe the technical action rather than writing the textbook label.
       
-      THE ENTAILMENT TEST: Ask yourself: "Does the technical action and tooling described in this bullet point logically require and prove practical, working competence in this catalog skill?" If yes, match it.
+      THE ENTAILMENT TEST: Ask yourself: "Does the technical action and tooling described on the resume logically require and prove practical, working competence in this catalog skill?" If yes, match it.
 
 3. CONSERVATIVE BOUNDARIES (What NOT to match):
    - High-Level Wrappers: Using a managed/hosted platform does NOT prove lower-level manual execution (e.g., using Firebase/Supabase does NOT match raw Linux sysadmin or raw PostgreSQL; using Shopify does NOT match web development).
+   - Strict One-Way Deduction (Specific -> General Only): Never infer a specific dialect, tool, library, or vendor from a broader parent skill (e.g., PostgreSQL implies SQL, but SQL does NOT imply PostgreSQL; Python does NOT imply pandas or django; CAD does NOT imply SolidWorks).
    - Vague Bullet Points: Do NOT guess tools from vague fluff without named tools or concrete actions (e.g., "analyzed data to improve metrics" does NOT match Python or SQL unless named).
    - Unstated Software: Never guess unmentioned third-party software (e.g., "worked in a team" does NOT match Jira unless sprint/scrum/kanban tools or ceremonies are actually mentioned).
 

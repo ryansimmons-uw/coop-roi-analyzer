@@ -1233,7 +1233,7 @@ PACING INSTRUCTIONS:
                 <div id="add-skill-panel" class="menu-panel hidden absolute left-0 top-full mt-2 z-40 w-[min(300px,calc(100vw-2rem))] lg:w-[min(300px,80vw)] rounded-xl border border-slate-200 p-1.5 max-h-64 overflow-y-auto">${addListHtml}</div>
               </div>
             </div>
-            <p class="text-xs text-mute leading-snug mt-2.5">Pre-selected as your fastest realistic route to a competitive skill match. Remove any with × or add more with +.</p>
+            <p class="text-xs text-mute leading-snug mt-2.5">${baseFit >= 60 ? "You're already past the competitive bar—these are your fastest remaining wins. Remove any with × or add more with +." : "Pre-selected as your fastest realistic route to a competitive skill match. Remove any with × or add more with +."}</p>
           </div>
 
           <!-- Payoff -->
@@ -1384,7 +1384,7 @@ PACING INSTRUCTIONS:
             <div class="flex items-center justify-between text-xs mb-1.5">
               <span class="text-mute">${r.match_pct}% now</span>
               <span class="font-semibold ${r.hours_to_competitive === 0 ? 'text-accent' : 'text-ink'}">
-                ${r.hours_to_competitive === 0 ? 'Competitive skill fit' : `~${r.hours_to_competitive}h to competitive skill fit`}
+                ${r.hours_to_competitive === 0 ? 'Competitive skill fit' : `<span class="text-accent">~${r.hours_to_competitive}h</span> to competitive skill fit`}
               </span>
             </div>
             <div class="fit-track">
