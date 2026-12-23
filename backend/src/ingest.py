@@ -133,7 +133,7 @@ def ingest_postings_batch(raw_postings: list[dict]):
             existing_skills = get_existing_skills(cur)
             existing_positions = get_existing_positions(cur)
 
-            batch_size = 2
+            batch_size = 3
             failed_batches = 0
 
             for i in range(0, len(new_postings), batch_size):
@@ -169,17 +169,22 @@ Return a JSON object with a single key "postings" containing an array of objects
 - "position_display_name": clean, standard industry title matching the chosen slug. NEVER invent hyper-specific titles or copy team/company words.
 - "extracted_skills": array of concrete, learnable tools AND concrete, demonstrable domain practices/methodologies explicitly requested in the posting.
     - Exclude vague personality traits and universal soft skills (e.g., communication, teamwork, leadership, fast-paced).
-    - DEDUPLICATION RULE:
-        - REUSE a slug from ALREADY KNOWN SKILL SLUGS only if it is a direct synonym for the exact same tool (e.g. "Postgres" -> reuse "sql" or "postgresql"; "JS" -> reuse "javascript").
+    - EXCLUSIONS & CLEANUP:
+        - NEVER extract ATS or job board portal names (e.g., exclude "greenhouse", "lever", "workday", "smartrecruiters", "ashby").
+        - Do NOT extract basic introductory lab/office tools (e.g., exclude "multimeter", "power_supply", "soldering_iron", "breadboard", "canva"). Keep specialized engineering and simulation tools (e.g., Oscilloscope, Altium Designer, ANSYS).
+        - Group consumer AI chatbots (e.g., Claude, ChatGPT, Gemini) under "generative_ai" unless the post explicitly asks to code against their API (e.g., "openai_api").
+    - DEDUPLICATION & CANONICAL NAMING:
+        - REUSE a slug from ALREADY KNOWN SKILL SLUGS only if it is a direct synonym for the exact same tool (e.g., "Postgres" -> reuse "sql" or "postgresql"; "JS" -> reuse "javascript").
+        - Use standard industry acronyms: use "cpp" (not "c_plus_plus"), "gd_t" (not "geometric_dimensioning_and_tolerancing"), "fea" (not "finite_element_analysis"), "cfd" (not "computational_fluid_dynamics"), "3d_printing" (not "three_d_printing"). Map "github" to "git".
         - DO NOT collapse distinct major tools, platforms, or languages into broad buckets. If a posting asks for a distinct technical tool (e.g., Figma, Linux, Docker, AWS, Tableau, Postman, SolidWorks, SAP) that is NOT in the known list, YOU MUST CREATE A NEW SKILL SLUG FOR IT.
     - "slug": concise lowercase snake_case representing the broad, standard skill concept.
     - "name": clean human-readable skill name.
     - "category": 'tool' (software, language, framework, equipment) or 'practice' (concrete methodology, analytical workflow, or technical discipline).
     - "effort_hours": integer estimating hours for a 1st/2nd-year engineering or math student to become "Co-op Resume-Ready" (able to build a small project/case and handle basic interview questions—NOT full mastery). Choose STRICTLY from these 5 anchored tiers:
-        - 3 (Afternoon): Examples: Git basics, Postman, Markdown, Jira, Trello, simple CLI tools
-        - 12 (Weekend): Examples: SQL basics, Pandas, Tailwind CSS, Excel PivotTables/VBA, basic unit testing, AutoCAD basics
+        - 3 (Afternoon): Examples: Git basics, Postman, Markdown, Jira, Agile/Scrum ceremonies, Trello, simple CLI tools
+        - 12 (Weekend): Examples: SQL basics, Pandas, Tailwind CSS, CI/CD pipelines (GitHub Actions), basic unit testing, Excel PivotTables/VBA, AutoCAD basics
         - 35 (2-3 Weeks): Examples: React fundamentals, Docker basics, PowerBI/Tableau, REST APIs, SolidWorks basics, financial modeling
-        - 75 (Half-Term): Examples: Python from scratch, TypeScript + full-stack app, AWS/cloud fundamentals, CI/CD pipelines, SAP/ERP workflows
+        - 75 (Half-Term): Examples: Python from scratch, TypeScript + full-stack app, AWS/cloud fundamentals, production database design, SAP/ERP workflows
         - 150 (Full-Term+): Examples: C++ systems programming, Kubernetes in production, PyTorch/Deep Learning, distributed systems, FPGA/ASIC design
 
 RAW POSTINGS BATCH:

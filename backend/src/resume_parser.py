@@ -1,17 +1,12 @@
-import os
 import re
-import time
 from pathlib import Path
 import pdfplumber
-from dotenv import load_dotenv
 from pydantic import BaseModel
-from google import genai
-from google.genai import types
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env")
-
-MODEL_NAME = "gemini-3.5-flash-lite"
+try:
+    from src.llm_helper import generate_structured
+except ImportError:
+    from llm_helper import generate_structured
 
 
 class ResumeAnalysis(BaseModel):
@@ -63,7 +58,7 @@ def _exact_match_skills(resume_text: str, taxonomy: list[dict]) -> list[str]:
 def analyze_resume_with_llm(resume_text: str, taxonomy: list[dict]) -> dict:
     """
     Send resume text + dynamic skill catalog from Supabase to Gemini.
-    Retries up to 3 times on temporary API spikes.
+    Falls back to OpenAI on temporary API spikes.
     """
     sorted_taxonomy = sorted(
         taxonomy,
@@ -94,10 +89,23 @@ VALID SKILL CATALOG:
 
 RULES:
 1. Return ONLY exact skill IDs from the catalog above in `matched_skill_ids`.
-2. 2. Match a skill ONLY when the resume explicitly names it, uses a direct synonym/dialect/abbreviation of that exact skill (e.g., "TS" -> typescript, "PostgreSQL"/"MySQL" -> sql), or names a code framework that strictly requires writing that language (e.g., "React" -> javascript).
-3. Do NOT infer lower-level infrastructure or query skills from managed BaaS/hosting platforms or high-level wrappers (e.g., using a BaaS/auth/hosting platform does NOT prove raw SQL, Linux, or DevOps knowledge unless explicitly stated). Be strictly consistent and conservative.
-4. Be strictly consistent and conservative: do NOT stretch vague concepts or guess unmentioned tools. Only include a skill if there is clear, concrete evidence in the resume text.
-5. In `inferred_interests`, return 2 to 4 short domain/interest keywords inferred from their projects, clubs, or background (e.g., "fintech", "gaming", "sports", "analytics").
+
+2. DEDUCTIVE SKILL MATCHING (Universal Entailment Rule):
+   A catalog skill is considered MATCHED if the resume provides concrete evidence under any of these criteria:
+   a. EXPLICIT MENTION: The resume directly names the tool, technology, or an established synonym/acronym.
+   b. PREREQUISITE DEPENDENCY: The candidate uses a framework, language, or system that strictly necessitates another catalog skill (e.g., using a framework implies its underlying language; programming in a language implies its core enforced paradigm).
+   c. OPERATIONAL IMPLEMENTATION (Action + Tool = Competence): 
+      The candidate explicitly describes implementing, building, or executing the practical workflow of a catalog skill using industry tools or technical metrics, even if they describe the technical action rather than writing the textbook label.
+      
+      THE ENTAILMENT TEST: Ask yourself: "Does the technical action and tooling described in this bullet point logically require and prove practical, working competence in this catalog skill?" If yes, match it.
+
+3. CONSERVATIVE BOUNDARIES (What NOT to match):
+   - High-Level Wrappers: Using a managed/hosted platform does NOT prove lower-level manual execution (e.g., using Firebase/Supabase does NOT match raw Linux sysadmin or raw PostgreSQL; using Shopify does NOT match web development).
+   - Vague Bullet Points: Do NOT guess tools from vague fluff without named tools or concrete actions (e.g., "analyzed data to improve metrics" does NOT match Python or SQL unless named).
+   - Unstated Software: Never guess unmentioned third-party software (e.g., "worked in a team" does NOT match Jira unless sprint/scrum/kanban tools or ceremonies are actually mentioned).
+
+4. INFERRED INTERESTS:
+   In `inferred_interests`, return 2 to 4 short domain/interest keywords inferred from their projects, clubs, or background (e.g., "fintech", "gaming", "sports", "analytics", "capital markets", "supply chain", "healthcare", "manufacturing").
 
 RESUME TEXT:
 \"\"\"
@@ -105,28 +113,7 @@ RESUME TEXT:
 \"\"\"
 """
 
-    client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
-
-    max_retries = 3
-    parsed = None
-    for attempt in range(1, max_retries + 1):
-        try:
-            response = client.models.generate_content(
-                model=MODEL_NAME,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=ResumeAnalysis,
-                    temperature=0.0,
-                ),
-            )
-            parsed = ResumeAnalysis.model_validate_json(response.text)
-            break
-        except Exception as e:
-            if attempt == max_retries:
-                raise e
-            print(f"[Warning] Resume parse failed (attempt {attempt}/{max_retries}): {e}. Retrying...")
-            time.sleep(attempt * 1.5)
+    parsed = generate_structured(prompt, ResumeAnalysis, temperature=0.0)
 
     exact_matches = _exact_match_skills(resume_text, sorted_taxonomy)
     clean_skills = [sid for sid in [*exact_matches, *parsed.matched_skill_ids] if sid in valid_ids]
