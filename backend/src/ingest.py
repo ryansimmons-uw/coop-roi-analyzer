@@ -174,12 +174,15 @@ Return a JSON object with a single key "postings" containing an array of objects
         - Do NOT extract basic introductory lab/office tools (e.g., exclude "multimeter", "power_supply", "soldering_iron", "breadboard", "canva"). Keep specialized engineering and simulation tools (e.g., Oscilloscope, Altium Designer, ANSYS).
         - Group consumer AI chatbots (e.g., Claude, ChatGPT, Gemini) under "generative_ai" unless the post explicitly asks to code against their API (e.g., "openai_api").
     - DEDUPLICATION & CANONICAL NAMING:
-        - REUSE a slug from ALREADY KNOWN SKILL SLUGS only if it is a direct synonym for the exact same tool (e.g., "Postgres" -> reuse "sql" or "postgresql"; "JS" -> reuse "javascript").
+        - REUSE a slug from ALREADY KNOWN SKILL SLUGS only if it is a direct synonym for the exact same tool (e.g., "Postgres" -> reuse "postgresql"; "JS" -> reuse "javascript").
         - Use standard industry acronyms: use "cpp" (not "c_plus_plus"), "gd_t" (not "geometric_dimensioning_and_tolerancing"), "fea" (not "finite_element_analysis"), "cfd" (not "computational_fluid_dynamics"), "3d_printing" (not "three_d_printing"). Map "github" to "git".
         - DO NOT collapse distinct major tools, platforms, or languages into broad buckets. If a posting asks for a distinct technical tool (e.g., Figma, Linux, Docker, AWS, Tableau, Postman, SolidWorks, SAP) that is NOT in the known list, YOU MUST CREATE A NEW SKILL SLUG FOR IT.
     - "slug": concise lowercase snake_case representing the broad, standard skill concept.
     - "name": clean human-readable skill name.
-    - "category": 'tool' (software, language, framework, equipment) or 'practice' (concrete methodology, analytical workflow, or technical discipline).
+    - "category": classify into EXACTLY one of the following based on the skill's role in ANY discipline (software, data, finance, operations, business, or engineering/hardware):
+        - "tool": A specific, named product, language, software application, platform, framework, or specialized physical/industrial system.
+        - "practice": A concrete technical, quantitative, analytical, or design method that produces a verifiable deliverable or is directly tested in interviews (non-exhaustive examples: unit testing, A/B testing, financial modeling, demand forecasting, GD&T).
+        - "process": A general workplace convention, team cadence, coordination workflow, or on-the-job routine typically assumed or picked up quickly at work rather than proven via a standalone build (non-exhaustive examples: Agile/Scrum, requirements gathering, root cause analysis, design reviews).
     - "effort_hours": integer estimating hours for a 1st/2nd-year engineering or math student to become "Co-op Resume-Ready" (able to build a small project/case and handle basic interview questions—NOT full mastery). Choose STRICTLY from these 5 anchored tiers:
         - 3 (Afternoon): Examples: Git basics, Postman, Markdown, Jira, Agile/Scrum ceremonies, Trello, simple CLI tools
         - 12 (Weekend): Examples: SQL basics, Pandas, Tailwind CSS, CI/CD pipelines (GitHub Actions), basic unit testing, Excel PivotTables/VBA, AutoCAD basics
