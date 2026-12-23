@@ -272,5 +272,5 @@ def calculate_role_readiness(
             "hours_to_competitive": hours_to_competitive,
         })
 
-    role_scores.sort(key=lambda r: (r["hours_to_competitive"], -r["match_pct"]))
+    role_scores.sort(key=lambda r: (-r["match_pct"], r["hours_to_competitive"]))
     return role_scores

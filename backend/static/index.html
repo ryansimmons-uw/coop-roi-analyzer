@@ -220,7 +220,7 @@
 
     /* ---------- Results view components ---------- */
     .fit-track { position: relative; height: 6px; width: 100%; background: #24383f; border-radius: 9999px; overflow: hidden; display: flex; }
-    .fit-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; opacity: .5; left: 62.5%; }
+    .fit-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; opacity: .5; left: 60%; }
 
     .row-actions a, .row-actions button { color: #9db5bb; transition: color .15s; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
     .row-actions a:hover, .row-actions button:hover { color: #f3f8f9; text-decoration-color: currentColor; }
@@ -457,11 +457,11 @@
             <div id="role-fits" class="relative" data-open="false">
               <button id="role-fits-btn" type="button" onclick="toggleRoleFits()" aria-haspopup="true" aria-expanded="false" class="btn-ghost inline-flex items-center gap-2 text-sm px-4 py-2.5 border border-slate-200">
                 <i data-lucide="target" class="w-4 h-4 text-accent"></i>
-                <span>See the positions you're closest to<span class="hidden lg:inline"> (techincal skills)</span></span>
+                <span>See the positions you're closest to<span class="hidden lg:inline"> (technical skills)</span></span>
                 <i data-lucide="chevron-down" class="chev w-4 h-4 text-faint transition-transform"></i>
               </button>
               <div id="role-fits-panel" class="menu-panel hidden absolute left-0 top-full mt-2 z-40 w-[min(440px,92vw)] rounded-2xl border border-slate-200 p-3">
-                <p class="px-2 pb-2 text-xs text-faint">Ranked by fastest path to a competitive skill level.</p>
+                <p class="px-2 pb-2 text-xs text-faint">Ranked by current technical skill fit.</p>
                 <div id="readiness-sidebar-list" class="space-y-2 max-h-[60vh] overflow-y-auto"></div>
               </div>
             </div>
@@ -947,7 +947,7 @@
       return a !== b;
     }
 
-    function selectSkillsToTarget(skills, currentFitPct, targetPct = 70.0, minPct = 65.0, maxSkills = 3) {
+    function selectSkillsToTarget(skills, currentFitPct, targetPct = 65.0, minPct = 60.0, maxSkills = 3) {
       if (!skills || skills.length === 0) return [];
       if (currentFitPct >= minPct) return skills.slice(0, 2).map(s => s.id);
 
@@ -1245,10 +1245,10 @@ PACING INSTRUCTIONS:
             <div class="fit-track">
               <div class="h-full" style="width: ${Math.min(100, baseFit)}%; background:rgba(125,155,163,.7)"></div>
               <div class="h-full bg-accent" style="width: ${Math.min(100 - Math.min(100, baseFit), gainPct)}%; box-shadow: 0 0 12px rgba(45,212,191,.75)"></div>
-              <div class="fit-tick" title="Competitive skill fit"></div>
+              <div class="fit-tick" style="left:60%" title="Competitive skill fit (60%)"></div>
             </div>
             <div class="relative h-4 mt-1">
-              <span class="absolute text-[10px] text-faint -translate-x-1/2 whitespace-nowrap" style="left:62.5%">Competitive skill fit</span>
+              <span class="absolute text-[10px] text-faint -translate-x-1/2 whitespace-nowrap" style="left:60%">Competitive skill fit (60%)</span>
             </div>
           </div>
 
