@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from src.database import init_db, log_run, save_feedback, log_event, get_connection
+from src.database import init_db, log_run, save_feedback, log_event, get_connection, register_visitor, get_user_count
 from src.project_gen import generate_unified_project, build_youtube_search_url
 from src.resume_parser import analyze_resume_with_llm
 from src.roi_engine import (
@@ -74,6 +74,10 @@ class FeedbackRequest(BaseModel):
     run_id: int | None = None
     rating: int
     comment: str | None = None
+
+
+class VisitRequest(BaseModel):
+    visitor_id: str
 
 
 def extract_text_from_bytes(pdf_bytes: bytes) -> str:
@@ -459,6 +463,22 @@ def track_kpi_event(payload: EventRequest, background_tasks: BackgroundTasks):
         metadata=payload.metadata,
     )
     return {"status": "ok"}
+
+
+@app.post("/api/visit")
+def track_visit(payload: VisitRequest, background_tasks: BackgroundTasks):
+    """Register a unique anonymous visitor."""
+    vid = payload.visitor_id.strip()
+    if not vid:
+        raise HTTPException(status_code=400, detail="visitor_id is required.")
+    background_tasks.add_task(register_visitor, vid[:128])
+    return {"status": "ok"}
+
+
+@app.get("/api/user-count")
+def user_count():
+    """Return total number of unique registered visitors."""
+    return {"unique_users": get_user_count()}
 
 
 @app.post("/api/feedback")

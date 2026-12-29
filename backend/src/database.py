@@ -66,6 +66,13 @@ def init_db() -> None:
                 metadata TEXT
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS visitors (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                visitor_id TEXT UNIQUE NOT NULL,
+                first_seen_at TEXT NOT NULL
+            )
+        """)
         conn.commit()
 
 
@@ -174,3 +181,50 @@ def log_event(
                 (now, run_id, event_name, role_slug, skill_id, meta_json),
             )
             conn.commit()
+
+
+def register_visitor(visitor_id: str) -> None:
+    """Register a unique visitor ID if not already recorded."""
+    now = datetime.now(timezone.utc).isoformat()
+
+    if USE_POSTGRES:
+        conn = get_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO visitors (visitor_id, first_seen_at)
+                    VALUES (%s, %s)
+                    ON CONFLICT (visitor_id) DO NOTHING
+                    """,
+                    (visitor_id, now),
+                )
+                conn.commit()
+        finally:
+            conn.close()
+    else:
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO visitors (visitor_id, first_seen_at)
+                VALUES (?, ?)
+                """,
+                (visitor_id, now),
+            )
+            conn.commit()
+
+
+def get_user_count() -> int:
+    """Return the total number of unique registered visitors."""
+    if USE_POSTGRES:
+        conn = get_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT COUNT(*) AS count FROM visitors")
+                return cur.fetchone()["count"]
+        finally:
+            conn.close()
+    else:
+        with get_connection() as conn:
+            cursor = conn.execute("SELECT COUNT(*) AS count FROM visitors")
+            return cursor.fetchone()["count"]

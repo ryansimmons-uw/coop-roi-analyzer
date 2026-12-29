@@ -1704,7 +1704,25 @@ PACING INSTRUCTIONS:
       if (e.key === 'Escape') { closeRoleFits(); closeAddSkill(); closeRoleDropdown(); closeLegalModal(); }
     });
 
+    function registerVisit() {
+      try {
+        let visitorId = localStorage.getItem('coopready_visitor_id');
+        if (!visitorId) {
+          visitorId = (window.crypto && crypto.randomUUID)
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+          localStorage.setItem('coopready_visitor_id', visitorId);
+        }
+        fetch('/api/visit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ visitor_id: visitorId }),
+        }).catch(() => {});
+      } catch (_) {}
+    }
+
     window.onload = () => {
+      registerVisit();
       setupDropzone();
       loadPositions();
       lucide.createIcons();
