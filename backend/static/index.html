@@ -50,7 +50,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root { color-scheme: dark; }
-    body { overflow-x: hidden; font-family: 'Inter', sans-serif; font-feature-settings: 'tnum' 1, 'cv11' 1; -webkit-font-smoothing: antialiased; }
+    html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; }
+    main { overflow-x: clip; }
+    body { font-family: 'Inter', sans-serif; font-feature-settings: 'tnum' 1, 'cv11' 1; -webkit-font-smoothing: antialiased; }
     input[type="checkbox"] { accent-color: #14b8a6; }
 
     /* ---------- Ambient teal light behind the glass ---------- */
@@ -150,7 +152,7 @@
       from { transform: translate(-50%, -50%) rotate(-1.2deg) scaleX(1.15) scaleY(0.88); }
       to   { transform: translate(-50%, -50%) rotate(1.4deg) scaleX(1.17) scaleY(0.90); }
     }
-    @media (max-width: 1023px) { .splat { width: 245%; } }
+    @media (max-width: 1023px) { .splat { width: 245%; } main { overflow-x: hidden; overflow-x: clip; } }
     @media (prefers-reduced-motion: reduce) { .splat { animation: none; } }
 
     body .step-circle.bg-white { background: #0a1316; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
